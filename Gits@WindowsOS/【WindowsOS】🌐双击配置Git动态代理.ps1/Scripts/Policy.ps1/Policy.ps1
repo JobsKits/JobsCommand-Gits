@@ -256,6 +256,7 @@ function Stop-JobsTerminalStyle {
 # END JOBS_TERMINAL_STYLE_V1
 
 $__jobsTerminalStyleState = $null
+$policyFinished = $false
 try {
     if ($MyInvocation.InvocationName -ne '.') {
         $__jobsTerminalStyleState = New-JobsTerminalStyleState
@@ -268,8 +269,11 @@ try {
     [void][Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot 'git.exe'))
     Import-Module (Join-Path $PSScriptRoot 'NetworkPolicy.psm1') -DisableNameChecking
     $original = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'real-git.path'), [Text.Encoding]::UTF8).Trim()
-    exit (Invoke-JobsGitNetworkPolicy -Git $original -ArgumentList ([JobsGitProxy.Bridge]::Decode($EncodedArguments)))
+    $code = Invoke-JobsGitNetworkPolicy -Git $original -ArgumentList ([JobsGitProxy.Bridge]::Decode($EncodedArguments))
+    $policyFinished = $true
+    exit $code
 } catch {
+    $policyFinished = $true
     [Console]::Error.WriteLine('[Jobs Git] 动态入口校验失败；请运行配置检查。')
     exit 128
 }
@@ -277,4 +281,6 @@ try {
 # END JOBS_TERMINAL_STYLE_ORIGINAL_BODY
 } finally {
     Stop-JobsTerminalStyle $__jobsTerminalStyleState
+    # A stopped PowerShell pipeline can otherwise report success to the native shim.
+    if (-not $policyFinished) { [Environment]::Exit(130) }
 }

@@ -35,7 +35,7 @@
 - [【MacOS】⚙️双击为私人账户生成 SSH 密钥.command](<./【MacOS】⚙️双击为私人账户生成 SSH 密钥.command/README.md>)：终端 fzf 选算法、一次邮箱输入；生成或复用个人密钥、备份并配置实际 IdentityFile、加载 agent、自动登记或提示待完成并验证 GitHub。
 - [【MacOS】⚙️双击生成Github远程仓库URL.command](<./【MacOS】⚙️双击生成Github远程仓库URL.command/README.md>)：输入令牌与仓名，通过 curl 调用 GitHub 创建 API，仅提交 name；输出并打开返回 URL。
 - [【MacOS】⬆️Git添加子模块.command](<./【MacOS】⬆️Git添加子模块.command/README.md>)：直接删除旧子模块与关联，按五仓清单重建并自动创建本地提交；不推送，无自动备份。
-- [【MacOS】🌐双击配置Git动态代理.command](<./【MacOS】🌐双击配置Git动态代理.command/README.md>)：配置当前用户 Git 动态入口；系统代理可达优先、不可达再直连，支持检查与精确恢复。
+- [【MacOS】🌐双击配置Git动态代理.command](<./【MacOS】🌐双击配置Git动态代理.command/README.md>)：配置当前用户 Git 动态入口。系统代理可达时优先，失效时再直连。推送暂无可用线路时等待恢复。支持检查与精确恢复。
 - [【MacOS】🎬上传GitHub视频附件.command](<./【MacOS】🎬上传GitHub视频附件.command/README.md>)：上传 MP4/MOV/WEBM 到 GitHub 附件并复制 URL；不修改 README、不提交。
 - [【MacOS】🔍Git依据提交日志关键字查找.command](<./【MacOS】🔍Git依据提交日志关键字查找.command/README.md>)：从当前分支合并描述推断来源，未命中时用关键词搜索 HEAD 第一父链 / 全历史并展示锚点。
 - [【MacOS】🔍Git寻找分支最近的一次原始切点.command](<./【MacOS】🔍Git寻找分支最近的一次原始切点.command/README.md>)：选择目标分支，结合 reflog、fork-point / merge-base 与候选排名输出推测父分支和分叉证据。

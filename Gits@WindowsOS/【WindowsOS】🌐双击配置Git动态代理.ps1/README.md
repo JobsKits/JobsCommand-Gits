@@ -38,7 +38,8 @@
 
 - 双击后回车安装；C 只读检查；R 精确恢复。首屏说明侵入性配置范围、流量走向与恢复方式。
 - 仅安装当前用户 PATH 与独立 Git shim，备份将要修改的值和运行文件；不改系统代理、VPN、项目 remote 或固定 http.proxy。
-- 系统代理可达时优先，关闭或不可达时再尝试直连；连接选择与原始 Git 业务分离，业务只执行一次。
+- 系统代理可达时优先，关闭或不可达时再尝试直连。选定线路后，按原参数运行 Git 一次。
+- 单目标 HTTP(S) 推送的两条线路都不可达时，原命令按 2、4、8、最多 15 秒的间隔重新探测。连接 VPN 后任务可自动继续，也可用 Ctrl+C 取消。将 `JOBS_GIT_PUSH_WAIT_FOR_NETWORK` 设为 `0` 可关闭等待。显式代理、代理旁路及代理认证保留原有边界。 等待期间目标或显式代理变更时，重新发起推送。
 - 恢复只还原本工具实际修改且当前值仍符合记录的项目；并发改动发生冲突时停止。当前用户运行文件与快照位于 LocalAppData 下 JobsGitNetworkStrategy。
 - Windows 机器 PATH 可能优先于用户 PATH；用安装输出的 OpenGitCmd.cmd / OpenGitPowerShell.cmd，或把 Sourcetree 自定义 Git 选择到实际 shim。退出并重启应用后复检。
 

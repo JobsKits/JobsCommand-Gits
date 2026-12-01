@@ -27,7 +27,7 @@
 | --- | --- |
 | `Configure.ps1` | 首屏、安装/检查/恢复模式与终端交互 |
 | `ProxyInstaller.psm1` | 精确用户 PATH、私有快照、独立 shim 安装与恢复 |
-| `NetworkPolicy.psm1` | 动态读取系统代理、可达性选路、单次 Git 业务派发 |
+| `NetworkPolicy.psm1` | 动态读取系统代理、可达性选路、推送前等待线路恢复、单次 Git 业务派发 |
 | `Policy.ps1` | shim 到策略模块的调用桥接 |
 | `GitShim.cs` | 原始 argv 与退出码转发 |
 

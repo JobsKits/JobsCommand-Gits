@@ -688,6 +688,7 @@ from test_gitee_https_transport import SOURCES
 
 
 ALL_SOURCES = SOURCES
+GENESIS_SOURCES = tuple(source for source in ALL_SOURCES if "JobsGenesis" in source.parts)
 SETUP = r'''
 setopt ERR_EXIT PIPE_FAIL NO_NOMATCH
 source "$1"
@@ -959,20 +960,40 @@ sync_one_submodule_to_latest Child
                 self.assertNotIn("secret", output)
                 self.assertIn(success, disk)
 
+    def test_failed_remote_never_records_credentials_or_query(self) -> None:
+        for source in GENESIS_SOURCES:
+            with self.subTest(script=source):
+                output, disk = self.shell(source, r'''
+git() { return 7; }
+url='https://fixture-user:fixture-secret@example.invalid/team/repo?fixture-query=private'
+validate_remote_access_or_loop_continue "$url" 2>&1 && exit 9
+probe_status=0
+ensure_git_remote origin <<< "$url" 2>&1 || probe_status=$?
+[[ "$probe_status" == 130 ]]
+''')
+                for text in (output, disk):
+                    self.assertIn("example.invalid/team/repo", text)
+                    self.assertIn("无法访问父仓远端", text)
+                    self.assertIn("当前无法访问", text)
+                    for hidden in ("fixture-user", "fixture-secret", "fixture-query", "private"):
+                        self.assertNotIn(hidden, text)
+
     def test_terminal_color_does_not_enter_log_and_no_color_is_honored(self) -> None:
-        for source in ALL_SOURCES:
+        for source in GENESIS_SOURCES:
             with self.subTest(script=source):
                 output, disk = self.shell(source, r'''
 unset NO_COLOR
 TERM=xterm-256color
-source_highlight_echo color-enabled
-NO_COLOR=1
-source_highlight_echo color-disabled
+source_highlight_echo 'color-enabled https://example.invalid/a(b) 后文'
+NO_COLOR=''
+source_highlight_echo 'color-disabled https://example.invalid'
 ''', terminal=True)
-                self.assertIn("\x1b[1;36mcolor-enabled\x1b[0m", output)
-                self.assertIn("\ncolor-disabled\n", output)
+                self.assertIn("\x1b[1;36mcolor-enabled \x1b[32;4mhttps://example.invalid/a(b)\x1b[0m\x1b[1;36m 后文", output)
+                self.assertIn("\ncolor-disabled https://example.invalid\n", output)
                 self.assertNotIn("\x1b", disk)
-                self.assertEqual("color-enabled\ncolor-disabled\n", disk)
+                self.assertEqual(
+                    "color-enabled https://example.invalid/a(b) 后文\ncolor-disabled https://example.invalid\n", disk,
+                )
 
 
 if __name__ == "__main__":

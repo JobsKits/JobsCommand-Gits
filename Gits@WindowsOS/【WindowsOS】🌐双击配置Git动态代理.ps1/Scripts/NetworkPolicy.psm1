@@ -260,7 +260,7 @@ function Invoke-JobsGitProbe {
     $connection=2; $total=4; $number=0
     if ([int]::TryParse($env:JOBS_GIT_CONNECT_TIMEOUT,[ref]$number) -and $number -ge 1 -and $number -le 60) { $connection=$number }
     if ([int]::TryParse($env:JOBS_GIT_PROBE_TIMEOUT,[ref]$number) -and $number -ge 1 -and $number -le 120) { $total=$number }
-    $probeArguments=@('--disable','--silent','--head','--output','NUL','--write-out','%{http_code}',
+    $probeArguments=@('--disable','--silent','--head','--output','NUL','--write-out','%{http_code}|%{http_connect}',
         '--connect-timeout',[string]$connection,'--max-time',[string]$total,'--proto','=http,https','--proxy',$Proxy)
     if (-not $Proxy) { $probeArguments += @('--noproxy','*') }
     $probeArguments += $Target.Root
@@ -291,7 +291,7 @@ function Test-JobsGitProbeTls {
     param([int]$Code)
     return $Code -in @(35,51,58,59,60,64,66,77,80,82,83,90,91)
 }
-# System proxy first; direct remains available when candidates are unavailable.
+# Resample only the network before a push; the original Git invocation has no retry loop.
 function Invoke-JobsGitNetworkPolicy {
     param([string]$Git,[string[]]$ArgumentList)
     $invocation=Get-JobsGitInvocation $ArgumentList
@@ -303,35 +303,71 @@ function Invoke-JobsGitNetworkPolicy {
     if (-not $curl) { return Invoke-JobsGitBusiness $Git $invocation $target '' 'no-curl-native' }
     $priority=$env:JOBS_GIT_ROUTE_PRIORITY
     if ($priority -notin @('system','direct')) { $priority='system' }
-    $snapshot=$null
-    if ($priority -eq 'direct') {
-        $probe=Invoke-JobsGitProbe $curl $target ''
-        Write-JobsGitRouteAudit 'direct-probe' $target $probe.ExitCode
-        if ($probe.Output -match '^[1-5][0-9][0-9]$' -or $probe.ExitCode -notin @(6,7,28)) {
-            return Invoke-JobsGitBusiness $Git $invocation $target '' 'direct'
-        }
-    }
-    $snapshot=Get-JobsGitSystemProxy
-    $rules=[string]$snapshot.Bypass+','+$env:NO_PROXY+','+$env:no_proxy
-    $bypass=Test-JobsGitBypass $target.Host $rules
-    if (-not $bypass) {
-        foreach ($proxy in @(Get-JobsGitProxyCandidates $snapshot)) {
-            $probe=Invoke-JobsGitProbe $curl $target $proxy
-            Write-JobsGitRouteAudit 'proxy-probe' $target $probe.ExitCode
-            if (($probe.Output -match '^[1-5][0-9][0-9]$' -and $probe.Output -ne '407') -or (Test-JobsGitProbeTls $probe.ExitCode)) {
-                return Invoke-JobsGitBusiness $Git $invocation $target $proxy 'proxy'
+    $waitForNetwork = $invocation.Command -eq 'push' -and $env:JOBS_GIT_PUSH_WAIT_FOR_NETWORK -ne '0'
+    $retryDelay = 2
+    while ($true) {
+        if ($priority -eq 'direct') {
+            $probe = Invoke-JobsGitProbe $curl $target ''
+            Write-JobsGitRouteAudit 'direct-probe' $target $probe.ExitCode
+            if ($probe.Output -match '^[1-5][0-9][0-9]\|' -or $probe.ExitCode -notin @(6,7,28)) {
+                return Invoke-JobsGitBusiness $Git $invocation $target '' 'direct'
             }
         }
-    }
-    if ($priority -eq 'system') {
-        $probe=Invoke-JobsGitProbe $curl $target ''
-        Write-JobsGitRouteAudit 'direct-probe' $target $probe.ExitCode
-        if ($probe.Output -match '^[1-5][0-9][0-9]$' -or $probe.ExitCode -notin @(6,7,28)) {
-            return Invoke-JobsGitBusiness $Git $invocation $target '' 'direct'
+
+        $snapshot = Get-JobsGitSystemProxy
+        $rules = [string]$snapshot.Bypass + ',' + $env:NO_PROXY + ',' + $env:no_proxy
+        $bypass = Test-JobsGitBypass $target.Host $rules
+        $proxyNeedsAuth = $false
+        if (-not $bypass) {
+            foreach ($proxy in @(Get-JobsGitProxyCandidates $snapshot)) {
+                $probe = Invoke-JobsGitProbe $curl $target $proxy
+                Write-JobsGitRouteAudit 'proxy-probe' $target $probe.ExitCode
+                if ($probe.Output -match '^407\||\|407$') {
+                    $proxyNeedsAuth = $true
+                    continue
+                }
+                if ($probe.Output -match '^[1-5][0-9][0-9]\|' -or (Test-JobsGitProbeTls $probe.ExitCode)) {
+                    return Invoke-JobsGitBusiness $Git $invocation $target $proxy 'proxy'
+                }
+            }
         }
+
+        if ($priority -eq 'system') {
+            $probe = Invoke-JobsGitProbe $curl $target ''
+            Write-JobsGitRouteAudit 'direct-probe' $target $probe.ExitCode
+            if ($probe.Output -match '^[1-5][0-9][0-9]\|' -or $probe.ExitCode -notin @(6,7,28)) {
+                return Invoke-JobsGitBusiness $Git $invocation $target '' 'direct'
+            }
+        }
+
+        if ($bypass) {
+            [Console]::Error.WriteLine('[Jobs Git] 直连不可达且目标命中代理旁路规则；未执行 Git。')
+            Write-JobsGitRouteAudit 'skip-bypass' $target 128
+            return 128
+        }
+        if ($proxyNeedsAuth) {
+            [Console]::Error.WriteLine('[Jobs Git] 直连不可达且系统代理需要认证；未执行 Git。')
+            Write-JobsGitRouteAudit 'proxy-auth-required' $target 128
+            return 128
+        }
+        if (-not $waitForNetwork) {
+            [Console]::Error.WriteLine('[Jobs Git] 系统代理与直连均不可达；未执行 Git 业务，请检查网络。')
+            Write-JobsGitRouteAudit 'network-unavailable' $target 128
+            return 128
+        }
+
+        Write-JobsGitRouteAudit 'network-wait' $target 128
+        $destination = '{0}:{1}' -f $target.Host, $target.Port
+        [Console]::Error.WriteLine("[Jobs Git] ${destination} 暂无可用线路，${retryDelay} 秒后重查。可连接 VPN 恢复网络，或按 Ctrl+C 取消。")
+        Start-Sleep -Seconds $retryDelay
+        $nextTarget = Get-JobsGitTarget $Git $invocation
+        if ($null -eq $nextTarget -or $nextTarget.Url -cne $target.Url -or $nextTarget.Remote -cne $target.Remote -or
+            (Test-JobsGitExplicitProxy $Git $invocation $nextTarget)) {
+            [Console]::Error.WriteLine('[Jobs Git] 等待期间推送目标或显式代理配置发生变更；请重新发起推送。')
+            Write-JobsGitRouteAudit 'network-wait-config-changed' $target 128
+            return 128
+        }
+        $retryDelay = [Math]::Min(15, $retryDelay * 2)
     }
-    [Console]::Error.WriteLine('[Jobs Git] 系统代理与直连均不可达；未执行 Git 业务，请检查网络。')
-    Write-JobsGitRouteAudit 'network-unavailable' $target 128
-    return 128
 }
 Export-ModuleMember -Function Invoke-JobsGitNetworkPolicy

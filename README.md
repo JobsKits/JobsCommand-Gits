@@ -44,7 +44,7 @@
 
 两个平台分别进入 [`./Gits@MacOS/`](./Gits@MacOS/README.md) 和 [`./Gits@WindowsOS/`](./Gits@WindowsOS/README.md)。以下既有 zsh 流程和环境变量说明适用于 MacOS；Windows 使用同功能的 CMD / PowerShell 入口，参数及平台差异见[双端对应](#dual-platform)。
 
-本机 Git 网络自动选路使用[双击配置入口](./Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/【MacOS】🌐双击配置Git动态代理.command)：双击同名主脚本，阅读自述后回车，即可安装终端与 [**Sourcetree**](https://www.sourcetreeapp.com/) 共用的用户级配置。系统代理可用时优先，代理关闭或不可用再尝试直连；无需每次手写代理参数。完整检查、备份与恢复说明见[入口 README](./Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/README.md)。
+本机 Git 网络自动选路使用[双击配置入口](./Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/【MacOS】🌐双击配置Git动态代理.command)：双击同名主脚本，阅读自述后回车，即可安装终端与 [**Sourcetree**](https://www.sourcetreeapp.com/) 共用的用户级配置。系统代理可用时优先，代理关闭或不可用再尝试直连。推送暂无线路时默认等待恢复。完整检查、备份与恢复说明见[入口 README](./Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/README.md)。
 
 本仓由上层 `JobsGenesis` 的 `.gitmodules` 登记：
 
@@ -185,7 +185,7 @@ JobsCommand@Gits/
 - 检查 macOS 原生 Git 和必要系统工具，从脚本内嵌内容部署独立运行入口，不依赖已有 JobsMacEnv 或下载仓库的位置。
 - 备份本次精确修改项，在当前用户 Shell 配置末尾挂载入口，并配置已安装的 Sourcetree；保留原有正文与其它偏好，不修改系统代理或固定 `http.proxy`。
   - 已运行的 Sourcetree 不强制结束；保存任务并重新启动后加载新的入口。
-- 后续普通 HTTP / HTTPS Git 操作先验证当前系统代理，代理关闭或不可用时再尝试直连；不绑定 VPN 品牌或固定端口。
+- 后续普通 HTTP / HTTPS Git 操作先验证当前系统代理，代理关闭或不可用时再尝试直连。单目标推送暂无线路时等待恢复，取消任务或按 `Ctrl+C` 即可停止。
 - 重复安装保持幂等；可只读检查或精确恢复本次配置，后续用户改动发生冲突时保留并停止，不清空整份配置。
 
 ### <span id="jobs-toc-heading-9" data-jobs-toc="v2">[【MacOS】⏬双击下载SourceTree效率脚本.command](<./Gits@MacOS/【MacOS】⏬双击下载SourceTree效率脚本.command/【MacOS】⏬双击下载SourceTree效率脚本.command>)</span><!-- jobs-toc:heading-end -->

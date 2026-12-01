@@ -1527,17 +1527,16 @@ success_echo() { log "✅ $*"; }
 # 按当前输出级别记录终端信息，并同步写入脚本日志。
 warn_echo()    { log "⚠️  $*"; }
 # 按当前输出级别记录终端信息，并同步写入脚本日志。
-error_echo()   { jobs_prompt_output printf '%s\n' "❌ $*" >&2; printf '%s\n' "❌ $*" >> "$LOG_FILE"; }
+error_echo()   { printf '%s\n' "❌ $*" | jobs_download_sanitize_stream | jobs_prompt_tee "$LOG_FILE" >&2; }
 # 按当前输出级别记录终端信息，并同步写入脚本日志。
 note_echo()    { log "📝 $*"; }
 
 # 来源重点只在交互终端着色，日志始终保存可直接搜索的纯文本。
 source_highlight_echo() {
   local message="$1"
-  printf '%s\n' "$message" >> "$LOG_FILE"
-  if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" &&
-        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
-    printf '\033[1;36m%s\033[0m\n' "$message"
+  printf '%s\n' "$message" | jobs_url_format 0 1 >> "$LOG_FILE" || return $?
+  if [[ -t 1 ]] && jobs_prompt_color_ready; then
+    printf '\033[1;36m%s\033[0m\n' "$message" | jobs_url_stream
   else
     printf '%s\n' "$message"
   fi
@@ -2039,7 +2038,7 @@ jobs_download_sanitize_stream() {
 run_cmd() {
   setopt LOCAL_OPTIONS PIPE_FAIL
   if [[ "$DRY_RUN" == "1" ]]; then
-    note_echo "[DRY-RUN] $*"
+    printf '%s\n' "📝 [DRY-RUN] $*" | jobs_download_sanitize_stream | jobs_prompt_tee "$LOG_FILE"
   elif [[ "$1" == git ]]; then
     "$@" 2>&1 | jobs_download_sanitize_stream | jobs_prompt_tee "$LOG_FILE"
   else
@@ -2233,7 +2232,7 @@ git_url_with_style() {
   host="${host%:}"
   host="${host##*@}"
   if [[ "$host" == *:* ]]; then
-    error_echo "无法推测跨协议端口，请使用 GIT_URL_STYLE=auto 或为子模块配置完整目标地址：$url"
+    error_echo "无法推测跨协议端口，请使用 GIT_URL_STYLE=auto 或为子模块配置完整目标地址：$(safe_git_source_url "$url")"
     return 1
   fi
   case "$style" in
@@ -2360,7 +2359,7 @@ load_configured_submodules() {
 
     local normalized=""
     if ! normalized="$(normalize_git_url "$url_part")"; then
-      error_echo "SUBMODULE_REPO_URLS 存在无法识别的 Git 仓库地址：$url_part"
+      error_echo "SUBMODULE_REPO_URLS 存在无法识别的 Git 仓库地址：$(safe_git_source_url "$url_part")"
       exit 1
     fi
 
@@ -2470,7 +2469,7 @@ ensure_git_remote() {
   local remote_url=""
   while true; do
     jobs_prompt_output --question printf '请输入父仓 Git 远端地址（用于 %s）：' "$remote_name"
-    IFS= read -r remote_url
+    IFS= read -r remote_url || return 130
     remote_url="$(trim_string "$remote_url")"
 
     if [[ -z "$remote_url" ]]; then
@@ -2478,14 +2477,14 @@ ensure_git_remote() {
       continue
     fi
 
-    if git ls-remote "$remote_url" >/dev/null 2>&1; then
-      run_cmd git remote add "$remote_name" "$remote_url"
+    if git ls-remote -- "$remote_url" >/dev/null 2>&1; then
+      run_cmd git remote add "$remote_name" "$remote_url" || return $?
       success_echo "已添加父仓远端：$remote_name -> $(safe_git_source_url "$remote_url")"
       print_git_source "父仓线路 [$remote_name]" "$remote_name" "$PWD" "$remote_url"
       return 0
     fi
 
-    error_echo "无法访问父仓远端：$remote_url"
+    error_echo "无法访问父仓远端：$(safe_git_source_url "$remote_url")"
   done
 }
 # 解析并返回后续流程需要的目标信息。
@@ -2511,7 +2510,7 @@ clone_url_for_path() {
   if [[ "$url" == ./* || "$url" == ../* ]]; then
     parent_url="$(git remote get-url "$REMOTE_NAME" 2>/dev/null)" || return 1
     url="$(resolve_relative_git_url "$parent_url" "$url")" || {
-      error_echo "无法相对父远端解析子模块地址：$submodule_path -> $url"
+      error_echo "无法相对父远端解析子模块地址：$submodule_path -> $(safe_git_source_url "$url")"
       return 1
     }
   fi
@@ -3546,11 +3545,11 @@ update_existing_to_latest() {
 # 检查当前运行条件是否满足后续流程要求。
 validate_remote_access_or_loop_continue() {
   local url="$1"
-  if git ls-remote "$url" >/dev/null 2>&1; then
+  if git ls-remote -- "$url" >/dev/null 2>&1; then
     return 0
   fi
 
-  error_echo "Git 地址格式正确，但当前无法访问：$url"
+  error_echo "Git 地址格式正确，但当前无法访问：$(safe_git_source_url "$url")"
   return 1
 }
 # 封装 add_new_git_url_interactive 对应的独立处理逻辑。
@@ -3558,14 +3557,14 @@ add_new_git_url_interactive() {
   while true; do
     echo ""
     jobs_prompt_output --question echo "请输入新的 Git 仓库地址（任意托管站点）："
-    echo "  支持：https://git.example.com/group/project"
-    echo "  支持：ssh://git@git.example.com:2222/group/project.git"
+    jobs_prompt_output echo "  支持：https://git.example.com/group/project"
+    jobs_prompt_output echo "  支持：ssh://git@git.example.com:2222/group/project.git"
     echo "  支持：git@git.example.com:group/project.git"
     jobs_prompt_output echo "  输入一个空格后回车：返回上一页"
     jobs_prompt_output --question printf 'Git 地址：'
 
     local input=""
-    IFS= read -r input
+    IFS= read -r input || return 130
 
     if [[ "$input" == " " ]]; then
       note_echo "返回上一页"

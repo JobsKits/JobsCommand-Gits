@@ -427,7 +427,7 @@ $script:JobsProxyInteractiveMenu=$false
 # 先说明代理影响与恢复范围，任何依赖或配置写入都在用途选择之后。
 function Show-JobsProxyConfigurationIntro {
     Write-JobsEnterChoiceText 'Jobs Git 动态代理配置' -ForegroundColor Red
-    Write-JobsEnterChoiceText '系统代理可达优先、不可达再直连；原始 Git 业务最多一次，不改系统代理/VPN/.gitconfig/项目 remote。'
+    Write-JobsEnterChoiceText '系统代理可达优先、不可达再直连。推送可等待线路恢复后执行一次，Ctrl+C 取消等待。所选代理只传给本次 Git 及其子进程，退出即撤回。'
     Write-JobsEnterChoiceText '作用于当前用户 PATH 与专用运行态；精确备份、并发修改停止；安装成功刷新当前进程，Ctrl+C 取消。'
     Write-JobsEnterChoiceText '菜单默认取消；只有所选安装流程才准备健康 Git/fzf，来源与目标在该流程展示；检查/恢复不获取业务依赖。日志：LocalAppData/JobsGitNetworkStrategy。'
 }

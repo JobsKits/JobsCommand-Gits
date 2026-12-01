@@ -562,9 +562,20 @@ prepare_tests() {
     TEST_INSTALLER="${TEST_ROOT:h}/${TEST_ROOT:h:t}"
     TEST_TEMP="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/jobs-git-installer-tests.XXXXXXXX")" || exit 1
     TEST_LIBRARY="${TEST_TEMP}/installer-library.zsh"
-    TEST_CANONICAL="${TEST_ROOT:h:h:h:h}/JobsConfigOS/【MacOS】🌍JobsMacEnvVarConfigs/scripts/_lib/jobs_git_network_strategy/bin/git"
+    local canonical_wrapper="${TEST_ROOT:h:h:h:h}/JobsConfigOS/【MacOS】🌍JobsMacEnvVarConfigs/scripts/_lib/jobs_git_network_strategy/bin/【MacOS】git.zsh/【MacOS】git.zsh"
     [[ -f "$TEST_INSTALLER" ]] || exit 1
-    /usr/bin/sed '$d' "$TEST_INSTALLER" > "$TEST_LIBRARY"
+    /usr/bin/sed '$d' "$TEST_INSTALLER" > "$TEST_LIBRARY" || exit 1
+    if [[ -f "$canonical_wrapper" ]]; then
+        # 安装器嵌入业务入口，终端配色由外层安装器管理。
+        TEST_CANONICAL="${TEST_TEMP}/canonical-runtime.zsh"
+        /usr/bin/awk '
+            /^# >>> Jobs terminal style protection v1 >>>$/ { skip=1; next }
+            /^# <<< Jobs terminal style protection v1 <<<$/ && skip { skip=0; trailing=1; next }
+            skip { next }
+            trailing && /^$/ { next }
+            { trailing=0; print }
+        ' "$canonical_wrapper" > "$TEST_CANONICAL" || exit 1
+    fi
 }
 # 为每项验证分配带空格路径，防止测试遗漏路径引用。
 reset_case() {
@@ -733,9 +744,10 @@ test_first_install() {
     print -rn -- "export JOBS_FIXTURE_SETTING='unchanged'" > "${TEST_CASE_HOME}/.zshrc"
     /bin/chmod 640 "${TEST_CASE_HOME}/.zshrc"
     /bin/cp -p "${TEST_CASE_HOME}/.zshrc" "${TEST_CASE_DIR}/zshrc.before"
+    invoke_installer payload
     invoke_installer install
     assert_equal "$TEST_RESULT" 0 first-install-exit
-    assert_same_file "$TEST_RUNTIME" "$TEST_CANONICAL" installed-payload-canonical
+    assert_same_file "$TEST_RUNTIME" "${TEST_CASE_DIR}/payload.stdout" installed-payload-exact
     local original_size="$(/usr/bin/stat -f '%z' "${TEST_CASE_DIR}/zshrc.before")"
     /usr/bin/head -c "$original_size" "${TEST_CASE_HOME}/.zshrc" > "${TEST_CASE_DIR}/zshrc.prefix"
     assert_same_file "${TEST_CASE_DIR}/zshrc.before" "${TEST_CASE_DIR}/zshrc.prefix" zshrc-original-prefix
@@ -957,9 +969,10 @@ test_preference_type_conflict() {
 test_sourcetree_absent() {
     reset_case sourcetree-absent
     TEST_APP_INSTALLED=0
+    invoke_installer payload
     invoke_installer explicit-install
     assert_equal "$TEST_RESULT" 0 no-sourcetree-cli-install-exit
-    assert_same_file "$TEST_RUNTIME" "$TEST_CANONICAL" no-sourcetree-runtime-installed
+    assert_same_file "$TEST_RUNTIME" "${TEST_CASE_DIR}/payload.stdout" no-sourcetree-runtime-installed
     assert_equal "$(file_exists "${TEST_CASE_DIR}/preference-mutations")" no no-sourcetree-no-preference-mutations
     invoke_installer restore
     assert_equal "$TEST_RESULT" 0 no-sourcetree-restore-exit
