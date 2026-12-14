@@ -32,7 +32,7 @@
 
 ## 二、<span id="safety">确认、产物与验证</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-先回车确认用途，再依次选择仓库、远端、分支、Release 和同名附件。fzf 子层 `←` 返回上层；多选 `Enter` 勾选 / 取消、`Space` 确认、`Ctrl+A` 全选、`Ctrl+D` 清空、`Esc` 取消。空选不执行。备份完成后只有精确大写 `YES` 才开始删除旧附件并上传。
+先回车确认用途，再依次选择仓库、远端、分支、Release 和同名附件。附件列表按 `←` 返回新附件目录；目录输入按 `←` 或输入 `:back` 回到上一选择器；多选 `Enter` 勾选 / 取消、`Space` 确认、`Ctrl+A` 全选、`Ctrl+D` 清空、`Esc` 取消。空选不执行。备份完成后只有精确大写 `YES` 才开始删除旧附件并上传。
 
 日志、来源快照、旧附件、下载校验文件和 `RESTORE.txt` 保留在显示出的系统临时运行目录。中断或失败不自动回滚，先核对远端再审查恢复命令。其余附件、Release 元信息和 Tag 提交均受完整快照校验保护；并发窗口及部分完成风险见 [备份恢复说明](../README.md#backup-recovery)。
 

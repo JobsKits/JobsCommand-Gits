@@ -247,6 +247,8 @@ url = https://github.com/JobsKits/JobsCommand-Flutter.git
 
 ## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
+用途确定后的风险确认可按 `←` 返回“只拉取／维护子模块”选择。
+
 脚本支持直接放在目标父仓根目录，也支持保留在直属同名脚本包内。此处直接运行会自动定位上层 `JobsCommand@Gits`；先核对内置 `SUBMODULE_REPO_URLS`，避免同步错误的目标清单。
 
 准备好后，双击脚本，或在本脚本包目录执行：

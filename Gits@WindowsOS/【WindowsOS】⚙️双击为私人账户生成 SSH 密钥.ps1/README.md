@@ -22,7 +22,7 @@
 
 黑窗终端入口：通过 fzf 选择 ED25519 或 RSA 4096，填写一次个人邮箱后，自动生成或复用个人密钥、配置 OpenSSH、尝试加载 agent 和登记 GitHub 公钥。
 
-对应 [MacOS 原入口](<../../Gits@MacOS/【MacOS】⚙️双击为私人账户生成 SSH 密钥.command/README.md>)。最低支持系统为 [**Windows**](https://www.microsoft.com/windows) 10，使用 [**PowerShell**](https://learn.microsoft.com/powershell/) 5.1+、[**fzf**](https://github.com/junegunn/fzf) 与 Windows 原生 OpenSSH；最低 build 和不同架构实机兼容性未锁定。默认邮箱为 `295060456@qq.com`，可在输入时替换；可选 [**GitHub CLI**](https://cli.github.com/) 用于自动登记。算法选择必须使用可正常运行的 fzf；缺失时停止并显示 `winget install --id junegunn.fzf -e` 和官方发布入口，不退回手输数字。
+对应 [MacOS 原入口](<../../Gits@MacOS/【MacOS】⚙️双击为私人账户生成 SSH 密钥.command/README.md>)。最低支持系统为 [**Windows**](https://www.microsoft.com/windows) 10，使用 [**PowerShell**](https://learn.microsoft.com/powershell/) 5.1+、[**fzf**](https://github.com/junegunn/fzf) 与 Windows 原生 OpenSSH；最低 build 和不同架构实机兼容性未锁定。默认邮箱为 `295060456@qq.com`，可在输入时替换或按 `←` 返回算法选择；可选 [**GitHub CLI**](https://cli.github.com/) 用于自动登记。算法选择必须使用可正常运行的 fzf；缺失时停止并显示 `winget install --id junegunn.fzf -e` 和官方发布入口，不退回手输数字。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行方式 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 

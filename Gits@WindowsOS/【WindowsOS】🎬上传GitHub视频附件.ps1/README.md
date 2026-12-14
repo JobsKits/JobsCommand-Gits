@@ -35,7 +35,7 @@
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、执行流程 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 - 检查 MP4/MOV/WEBM 文件和 owner/repo，使用已登录 gh 身份核验仓库写权限。
-- 精确 YES 后以二进制上传附件一次，不自动重试。
+- 视频路径页按 `←` 返回仓库输入，最终确认按 `←` 返回视频路径。精确 `YES` 后核对登录与仓库写权限，再以二进制上传附件一次。上传失败时停止。
 - 返回地址必须为 GitHub user-attachments/assets；成功后复制到剪贴板，README 中可独立一段粘贴。重复上传产生新附件，删除 README 链接或本地文件不删除附件；删除支持以 GitHub 当前能力为准。
 
 ## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、依赖、日志与风险 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->

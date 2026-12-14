@@ -57,7 +57,7 @@ powershell.exe `
 
 ## 二、<span id="safety">交互、文件范围与产物</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-先回车确认自述，再通过 fzf 选择。子层 `←` 返回上层；多选 `Enter` 勾选 / 取消、`Space` 确认、`Ctrl+A` 全选、`Ctrl+D` 清空、`Esc` 取消。空选不执行，备份完成后只有精确大写 `YES` 才覆盖。完整参数默认值见 [参数表](../README.md#arguments)。
+先回车确认自述，再通过 fzf 选择。附件列表按 `←` 返回新附件目录；目录输入按 `←` 或输入 `:back` 回到上一选择器；多选 `Enter` 勾选 / 取消、`Space` 确认、`Ctrl+A` 全选、`Ctrl+D` 清空、`Esc` 取消。空选不执行，备份完成后只有精确大写 `YES` 才覆盖。完整参数默认值见 [参数表](../README.md#arguments)。
 
 只处理来源目录顶层、大小写精确同名、非空且非重解析点的普通文件。排除 Windows 非法字符、尾部点或空格、保留设备名及 `#`；详见 [文件范围](../README.md#source-files)。
 

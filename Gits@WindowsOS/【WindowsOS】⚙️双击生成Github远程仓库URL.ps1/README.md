@@ -34,7 +34,7 @@
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、执行流程 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-- 检查 gh 登录状态，填写新仓名与 private/public 可见性。
+- 填写新仓名与 private/public 可见性。可见性页按 `←` 返回仓名，执行确认按 `←` 返回可见性。精确确认后检查 gh 登录状态。
 - 精确 YES 后调用 GitHub user/repos API，只发送一次创建请求。
 - 验证 html_url 后打开浏览器；返回异常时停止，先检查账号中是否已创建，避免重复操作。
 

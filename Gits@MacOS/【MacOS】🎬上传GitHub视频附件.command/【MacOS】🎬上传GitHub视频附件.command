@@ -904,22 +904,67 @@ initialize_runtime() {
 log() { print -r -- "$*" | jobs_prompt_tee "$LOG_FILE"; }
 # 可见地停止失败流程。
 fail() { log "✖ $*"; exit 1; }
+# 自由路径保留原编辑能力，左键只回到本轮实际显示过的仓库输入。
+video_return_to_repository() {
+  video_back_pressed=1
+  BUFFER=''
+  # 页切换前清掉已排队的按键，上一页只接受返回后重新按下的键。
+  local pending_key=''
+  while IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+    :
+  done
+  zle accept-line
+}
+
+read_video_file_with_back() {
+  local KEYTIMEOUT=30 sequence=''
+  local keymap=jobs-video-path video_back_pressed=0 rc=0
+  local prompt='本地视频路径（必填，可拖入文件）；← 返回仓库输入：'
+  if jobs_prompt_color_ready; then
+    prompt=$'%{\033[1;31m%}'"$prompt"$'%{\033[0m%}'
+  fi
+  zle -N video_return_to_repository || return 1
+  bindkey -N "$keymap" emacs || { zle -D video_return_to_repository; return 1; }
+  for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+    bindkey -M "$keymap" "$sequence" video_return_to_repository || { rc=1; break; }
+  done
+  (( rc != 0 )) || vared -e -p "$prompt" -M "$keymap" -m "$keymap" VIDEO_FILE || rc=$?
+  bindkey -D "$keymap"
+  zle -D video_return_to_repository
+  (( video_back_pressed )) && return 20
+  return "$rc"
+}
+
 # 收集两个业务参数并安全解析 Finder 拖入的单个路径。
 collect_parameters() {
   (( $# == 0 || $# == 2 )) || fail '只接受两个参数：仓库地址、本地视频路径。'
   REPOSITORY="${1:-}"
   VIDEO_FILE="${2:-}"
-  while [[ -z "${REPOSITORY//[[:space:]]/}" ]]; do
-    IFS= read -r "REPOSITORY?$(jobs_prompt_render 'GitHub 仓库地址（必填）：')" || fail '输入已取消。'
-    [[ -n "${REPOSITORY//[[:space:]]/}" ]] || log '⚠ 仓库地址不能为空，请重新输入。'
-  done
-  REPOSITORY="${REPOSITORY##[[:space:]]#}"
-  REPOSITORY="${REPOSITORY%%[[:space:]]#}"
-  if [[ -z "${VIDEO_FILE//[[:space:]]/}" ]]; then
-    while [[ -z "${VIDEO_FILE//[[:space:]]/}" ]]; do
-      IFS= read -r "VIDEO_FILE?$(jobs_prompt_render '本地视频路径（必填，可拖入文件）：')" || fail '输入已取消。'
-      [[ -n "${VIDEO_FILE//[[:space:]]/}" ]] || log '⚠ 视频路径不能为空，请重新输入。'
+  local asked_repository=0 read_status=0
+  while true; do
+    while [[ -z "${REPOSITORY//[[:space:]]/}" ]]; do
+      asked_repository=1
+      IFS= read -r "REPOSITORY?$(jobs_prompt_render 'GitHub 仓库地址（必填）：')" || fail '输入已取消。'
+      [[ -n "${REPOSITORY//[[:space:]]/}" ]] || log '⚠ 仓库地址不能为空，请重新输入。'
     done
+    REPOSITORY="${REPOSITORY##[[:space:]]#}"
+    REPOSITORY="${REPOSITORY%%[[:space:]]#}"
+    [[ -z "${VIDEO_FILE//[[:space:]]/}" ]] || break
+    if (( asked_repository )); then
+      VIDEO_FILE=''
+      read_status=0
+      read_video_file_with_back || read_status=$?
+      if (( read_status == 20 )); then
+        REPOSITORY=''
+        continue
+      fi
+      (( read_status == 0 )) || fail '输入已取消。'
+    else
+      IFS= read -r "VIDEO_FILE?$(jobs_prompt_render '本地视频路径（必填，可拖入文件）：')" || fail '输入已取消。'
+    fi
+    [[ -n "${VIDEO_FILE//[[:space:]]/}" ]] || log '⚠ 视频路径不能为空，请重新输入。'
+  done
+  if [[ -z "${2:-}" || -z "${2//[[:space:]]/}" ]]; then
     VIDEO_FILE="${VIDEO_FILE%$'\r'}"
     VIDEO_FILE="${VIDEO_FILE%%[[:space:]]#}"
     if [[ ! -f "$VIDEO_FILE" ]]; then

@@ -1446,6 +1446,111 @@ show_script_intro_and_wait() {
   echo "" | jobs_intro_style body
   read -r "?$(jobs_prompt_render "👉 已了解脚本用途与影响，按回车继续；按 Ctrl+C 取消：")" _ || exit 1
 }
+# 不回显或打印令牌；整键处理返回，避免将方向键写进授权头。
+read_repository_token() {
+  local key='' prefix='' sequence='' value=''
+  if [[ ! -t 0 ]]; then
+    IFS= read -r repo_token && [[ -n "$repo_token" ]]
+    return $?
+  fi
+  local prompt='GitHub personal access token（输入不显示）；← 返回用户名：'
+  [[ -z "$repo_token" ]] || prompt='GitHub personal access token（回车保留，输入不显示）；← 返回用户名：'
+  print -nu2 -r -- "$(jobs_prompt_render "$prompt")"
+  while IFS= read -rsk1 key; do
+    case "$key" in
+      $'\r'|$'\n')
+        print -u2
+        [[ -z "$value" ]] || repo_token="$value"
+        [[ -n "$repo_token" ]]
+        return $?
+        ;;
+      $'\004') print -u2; return 130 ;;
+      $'\b'|$'\177') value="${value%?}" ;;
+      $'\025') value='' ;;
+      $'\e')
+        prefix=''
+        IFS= read -rsk1 -t 0.15 prefix || { print -u2; return 130; }
+        if [[ "$prefix" == '[' || "$prefix" == O ]]; then
+          while IFS= read -rsk1 -t 0.15 sequence; do
+            case "$sequence" in
+              D) print -u2; return 20 ;;
+              [A-Za-z~]) break ;;
+            esac
+          done
+        fi
+        ;;
+      [[:print:]]) value+="$key" ;;
+    esac
+  done
+  print -u2
+  return 130
+}
+
+repository_name_go_back() {
+  repository_back_pressed=1
+  BUFFER=''
+  # 页切换前清掉已排队的按键，上一页只接受返回后重新按下的键。
+  local pending_key=''
+  while IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+    :
+  done
+  zle accept-line
+}
+
+read_repository_name() {
+  local KEYTIMEOUT=30 sequence=''
+  local keymap=jobs-create-repository repository_back_pressed=0 rc=0
+  local prompt='Enter repository name；← 返回令牌输入：'
+  if [[ ! -t 0 ]]; then
+    IFS= read -r repo_name
+    return $?
+  fi
+  if jobs_prompt_color_ready; then
+    prompt=$'%{\033[1;31m%}'"$prompt"$'%{\033[0m%}'
+  fi
+  zle -N repository_name_go_back || return 1
+  bindkey -N "$keymap" emacs || { zle -D repository_name_go_back; return 1; }
+  for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+    bindkey -M "$keymap" "$sequence" repository_name_go_back || { rc=1; break; }
+  done
+  (( rc != 0 )) || vared -e -p "$prompt" -M "$keymap" -m "$keymap" repo_name || rc=$?
+  bindkey -D "$keymap"
+  zle -D repository_name_go_back
+  (( repository_back_pressed )) && return 20
+  return "$rc"
+}
+
+collect_repository_configuration() {
+  local page=user rc=0 proposed_user='' user_prompt=''
+  while true; do
+    rc=0
+    case "$page" in
+      user)
+        user_prompt='Enter your GitHub username: '
+        [[ -z "$github_user" ]] || user_prompt="GitHub username（回车保留 $github_user）："
+        IFS= read -r "proposed_user?$(jobs_prompt_render "$user_prompt")" || return 130
+        proposed_user="${proposed_user:-$github_user}"
+        if [[ "$proposed_user" != "$github_user" ]]; then repo_token=''; repo_name=''; fi
+        github_user="$proposed_user"
+        page=token
+        ;;
+      token)
+        read_repository_token || rc=$?
+        (( rc != 20 )) || { page=user; continue; }
+        (( rc == 0 )) || return "$rc"
+        page=name
+        ;;
+      name)
+        read_repository_name || rc=$?
+        (( rc != 20 )) || { page=token; continue; }
+        (( rc == 0 )) || return "$rc"
+        [[ -n "$repo_name" ]] || { error_echo '请填写仓名。'; continue; }
+        return 0
+        ;;
+    esac
+  done
+}
+
 # 执行已经拆分完成的独立业务步骤。
 run_original_logic() {
   # ============================= 原脚本业务逻辑区 =============================
@@ -1461,31 +1566,15 @@ run_original_logic() {
       brew install jq
   fi
 
-  # Your GitHub username
-  USERNAME=""
-
-  # Your GitHub personal access token with 'repo' scope
-  TOKEN=""
-
-  # Check if USERNAME variable is set, if not, prompt user for input
-  if [ -z "$USERNAME" ]; then
-      read "?$(jobs_prompt_render "Enter your GitHub username: ")" USERNAME
-  fi
-
-  # Check if TOKEN variable is set, if not, prompt user for input
-  if [ -z "$TOKEN" ]; then
-      read "?$(jobs_prompt_render "Enter your GitHub personal access token (with 'repo' scope): ")" TOKEN
-  fi
-
-  # Ask user for repository name
-  read "?$(jobs_prompt_render "Enter repository name: ")" REPO_NAME
+  local github_user='' repo_token='' repo_name=''
+  collect_repository_configuration || return $?
 
   # Create a new repository using GitHub API
   RESPONSE=$(curl -X POST \
     -H "Accept: application/vnd.github.v3+json" \
-    -H "Authorization: token $TOKEN" \
+    -H "Authorization: token $repo_token" \
     https://api.github.com/user/repos \
-    -d "{\"name\":\"$REPO_NAME\"}")
+    -d "{\"name\":\"$repo_name\"}")
 
   # Extract the repository URL from the response
   REPO_URL=$(echo $RESPONSE | jq -r .html_url)

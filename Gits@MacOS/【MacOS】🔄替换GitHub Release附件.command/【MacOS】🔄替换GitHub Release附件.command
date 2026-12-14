@@ -1540,7 +1540,7 @@ release_fzf_healthy() {
   local candidate="$1" output="" result=0
   [[ -n "$candidate" && -x "$candidate" ]] || return 1
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
-  output="$(print -r -- 'probe' | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --filter=probe --multi --sync --print-query --expect=left --footer=probe --bind 'enter:toggle,space:transform:printf accept,ctrl-e:print(__probe__)+accept')" || result=$?
+  output="$(print -r -- 'probe' | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --filter=probe --multi --sync --print-query --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --footer=probe --bind 'enter:toggle,space:transform:printf accept,ctrl-e:print(__probe__)+accept')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == probe ]]
 }
 ensure_tool() {
@@ -1648,7 +1648,7 @@ choose_with_fzf() {
   fi
   if [[ -n "$back_title" ]]; then
     hint+="；← 返回$back_title"
-    options+=(--expect=left)
+    options+=(--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left)
   fi
   options+=(--header="$hint" --footer="$hint")
   [[ -t 0 && -t 2 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]] || fail '附件选择需要交互终端；未使用编号或高亮替代真实选择。'
@@ -1664,7 +1664,12 @@ choose_with_fzf() {
   [[ "$output" == *$'\n'* ]] && output="${output#*$'\n'}" || output=''
   if [[ -n "$back_title" ]]; then
     pressed="${output%%$'\n'*}"
-    if [[ "$pressed" == left && ( "$exit_code" == 0 || "$exit_code" == 1 ) ]]; then
+    if [[ "$pressed" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) && ( "$exit_code" == 0 || "$exit_code" == 1 ) ]]; then
+      local queued_key=''
+      # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
+      if [[ -t 0 || -t 2 ]]; then
+        while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+      fi
       FZF_ACTION='back'
       return 0
     fi
@@ -1837,38 +1842,81 @@ source_has_exact_file() {
   done
   return 1
 }
+# 左方向键结束当前编辑，并将返回动作与字符串输入分开。
+jobs_config_back_widget() {
+  config_back=1
+  BUFFER=''
+  # 页切换前清掉已排队的按键，上一页只接受返回后重新按下的键。
+  local pending_key=''
+  while IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+    :
+  done
+  zle accept-line
+}
+# 仅读取配置页；专用键位不改动用户的默认绑定。
+jobs_read_config_line() {
+  local KEYTIMEOUT=30 sequence=''
+  local prompt="$1" answer='' config_back=0 read_result=0
+  if [[ -t 0 ]]; then
+    zle -N jobs_config_back_widget
+    bindkey -N jobs-config-line emacs
+    for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+      bindkey -M jobs-config-line "$sequence" jobs_config_back_widget || { read_result=1; break; }
+    done
+    (( read_result != 0 )) || vared -e -M jobs-config-line -m jobs-config-line -p "${prompt//\%/%%}" answer || read_result=$?
+    bindkey -D jobs-config-line
+    (( config_back == 0 )) || return 10
+    (( read_result == 0 )) || return 1
+  else
+    IFS= read -r "answer?$prompt" || return 1
+  fi
+  REPLY="$answer"
+}
 # 获取新文件目录并选择与远端精确同名的顶层普通文件。
 select_files() {
-  local input='' default_dir='' name='' rows='' index=0 picked='' count=0
+  local input='' default_dir='' name='' rows='' index=0 picked='' count=0 input_result=0
   validate_branch_and_tag
   fetch_snapshot "$WORK_DIR/plan"
   default_dir="$REPO_DIR/Releases/$TAG"
   [[ -d "$default_dir" ]] || default_dir="$REPO_DIR"
-  [[ -n "$SOURCE_DIR" ]] && default_dir="$SOURCE_DIR"
   [[ -n "$SOURCE_DIR_OPTION" ]] && default_dir="$SOURCE_DIR_OPTION"
-  log "➤ 新附件默认目录：$default_dir"
-  IFS= read -r "input?$(jobs_prompt_render '拖入新附件目录；回车使用默认目录；输入 :back 返回上一选择器：')" || fail '目录输入结束。'
-  if [[ "$input" == :back ]]; then
-    FZF_ACTION='back'
-    return 0
-  fi
-  normalize_directory "${input:-$default_dir}" || fail '新附件目录不存在或无法解析。'
-  SOURCE_DIR="$NORMALIZED_PATH"
-  FILE_NAMES=()
-  count="$(jq 'length' "$WORK_DIR/plan.assets.json")"
-  for (( index=0; index<count; index++ )); do
-    name="$(jq -r --argjson i "$index" '.[$i].name' "$WORK_DIR/plan.assets.json")"
-    safe_filename "$name" || continue
-    source_has_exact_file "$name" || continue
-    FILE_NAMES+=("$name")
-    rows+="${#FILE_NAMES}"$'\t'"$name｜$(stat -f %z "$SOURCE_DIR/$name") 字节"$'\n'
+  local parent="${STEPS[-2]}"
+  while true; do
+    [[ -n "$SOURCE_DIR" ]] && default_dir="$SOURCE_DIR"
+    log "➤ 新附件默认目录：$default_dir"
+    input_result=0
+    jobs_read_config_line "$(jobs_prompt_render "拖入新附件目录；回车使用默认目录；← 或 :back 返回${parent}：")" || input_result=$?
+    if (( input_result == 10 )); then
+      FZF_ACTION='back'
+      return 0
+    fi
+    (( input_result == 0 )) || fail '目录输入结束。'
+    input="$REPLY"
+    if [[ "$input" == :back ]]; then
+      FZF_ACTION='back'
+      return 0
+    fi
+    normalize_directory "${input:-$default_dir}" || fail '新附件目录不存在或无法解析。'
+    [[ "$SOURCE_DIR" == "$NORMALIZED_PATH" ]] || unset 'FZF_QUERIES[附件]'
+    SOURCE_DIR="$NORMALIZED_PATH"
+    rows=''
+    FILE_NAMES=()
+    count="$(jq 'length' "$WORK_DIR/plan.assets.json")"
+    for (( index=0; index<count; index++ )); do
+      name="$(jq -r --argjson i "$index" '.[$i].name' "$WORK_DIR/plan.assets.json")"
+      safe_filename "$name" || continue
+      source_has_exact_file "$name" || continue
+      FILE_NAMES+=("$name")
+      rows+="${#FILE_NAMES}"$'\t'"$name｜$(stat -f %z "$SOURCE_DIR/$name") 字节"$'\n'
+    done
+    if (( ! ${#FILE_NAMES} )); then
+      log "⚠ 该目录没有可替换的同名非空普通文件：$SOURCE_DIR"
+      FZF_ACTION='empty'
+      return 0
+    fi
+    choose_with_fzf '附件' multi "${rows%$'\n'}" '新附件目录'
+    [[ "$FZF_ACTION" == back ]] || break
   done
-  if (( ! ${#FILE_NAMES} )); then
-    log "⚠ 该目录没有可替换的同名非空普通文件：$SOURCE_DIR"
-    FZF_ACTION='empty'
-    return 0
-  fi
-  choose_with_fzf '附件' multi "${rows%$'\n'}" "${STEPS[-2]}"
   [[ "$FZF_ACTION" == selected ]] || return 0
   SELECTED_NAMES=()
   for picked in "${(@f)FZF_PICKED}"; do

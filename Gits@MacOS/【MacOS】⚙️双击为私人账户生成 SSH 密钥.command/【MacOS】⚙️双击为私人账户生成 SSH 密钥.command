@@ -1373,23 +1373,56 @@ choose_key_type() {
     esac
   done
 }
-# 邮箱是唯一必需文字输入，默认邮箱按用户指定提供，仍允许本轮替换。
+# 左方向键结束当前编辑，并将返回动作与字符串输入分开。
+jobs_config_back_widget() {
+  config_back=1
+  BUFFER=''
+  # 页切换前清掉已排队的按键，上一页只接受返回后重新按下的键。
+  local pending_key=''
+  while IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+    :
+  done
+  zle accept-line
+}
+# 仅读取配置页；专用键位不改动用户的默认绑定。
+jobs_read_config_line() {
+  local KEYTIMEOUT=30 sequence=''
+  local prompt="$1" answer='' config_back=0 read_result=0
+  if [[ -t 0 ]]; then
+    zle -N jobs_config_back_widget
+    bindkey -N jobs-config-line emacs
+    for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+      bindkey -M jobs-config-line "$sequence" jobs_config_back_widget || { read_result=1; break; }
+    done
+    (( read_result != 0 )) || vared -e -M jobs-config-line -m jobs-config-line -p "${prompt//\%/%%}" answer || read_result=$?
+    bindkey -D jobs-config-line
+    (( config_back == 0 )) || return 10
+    (( read_result == 0 )) || return 1
+  else
+    IFS= read -r "answer?$prompt" || return 1
+  fi
+  REPLY="$answer"
+}
+# 邮箱是唯一必需文字输入，左方向键可重选算法。
 get_email() {
   local default_email="295060456@qq.com"
-  if [[ -n "$default_email" ]]; then
-    IFS= read -r "SSH_EMAIL?$(jobs_prompt_render "绑定邮箱（回车使用 $default_email）：")" || return 1
-    SSH_EMAIL="${SSH_EMAIL:-$default_email}"
-  else
-    IFS= read -r "SSH_EMAIL?$(jobs_prompt_render '绑定邮箱：')" || return 1
-  fi
+  jobs_read_config_line "$(jobs_prompt_render "绑定邮箱（回车使用 $default_email；← 返回算法选择）：")" || return $?
+  SSH_EMAIL="${REPLY:-$default_email}"
 }
 # 编排终端输入，完整收集成功后才调用写入步骤。
 run_cli() {
   show_script_intro_and_wait || return $?
   find_fzf || return 1
-  choose_key_type || return $?
-  get_email || return 1
-  run_worker "$SSH_EMAIL" "$SSH_ALGORITHM"
+  local result=0
+  while true; do
+    choose_key_type || return $?
+    result=0
+    get_email || result=$?
+    (( result == 10 )) && continue
+    (( result == 0 )) || return "$result"
+    run_worker "$SSH_EMAIL" "$SSH_ALGORITHM"
+    return $?
+  done
 }
 # 支持终端入口与供隔离验证使用的明确参数入口。
 run_entry() {

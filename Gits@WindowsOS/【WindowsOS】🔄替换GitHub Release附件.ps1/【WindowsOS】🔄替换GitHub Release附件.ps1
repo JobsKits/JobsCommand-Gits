@@ -671,7 +671,7 @@ function Select-ReleaseFzf {
         $hint = 'Enter 勾选/取消；Space 确认；Ctrl+A 全选；Ctrl+D 清空；空选不执行；Esc / Ctrl+C 取消'
         $options += @('--multi', '--bind', 'enter:toggle,ctrl-a:select-all,ctrl-d:deselect-all,esc:abort,space:transform:if %FZF_SELECT_COUNT% GTR 0 (echo accept) else (echo print^(__JOBS_EMPTY__^)+accept)')
     } else { $options += @('--bind', 'enter:accept,esc:abort') }
-    if ($Back) { $hint += '；← 返回' + $Back; $options += '--expect=left' }
+    if ($Back) { $hint += '；← 返回' + $Back; $options += '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left' }
     $options += @('--header=' + $hint, '--footer=' + $hint)
     $rows = @(for ($i = 0; $i -lt $Labels.Count; $i++) { ($i + 1).ToString() + "`t" + $Labels[$i] })
     $savedOptions = [Environment]::GetEnvironmentVariable('FZF_DEFAULT_OPTS', 'Process')
@@ -698,7 +698,10 @@ function Select-ReleaseFzf {
     if ($output.Count -gt 0) { $script:ReleaseState.Queries[$Key] = $output[0] }
     $offset = 1
     if ($Back) {
-        if ($output.Count -gt 1 -and $output[1] -ceq 'left' -and ($code -eq 0 -or $code -eq 1)) { $script:ReleaseState.Action = 'back'; return }
+        if ($output.Count -gt 1 -and $output[1] -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$' -and ($code -eq 0 -or $code -eq 1)) {
+            if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
+            $script:ReleaseState.Action = 'back'; return
+        }
         $offset++
     }
     if ($code -eq 130) { $script:ReleaseState.Action = 'cancel'; return }
@@ -825,27 +828,80 @@ function Get-ReleaseSourceFile {
     }
     return $null
 }
-# 选择来源目录及精确同名附件；输入 :back 返回实际上层。
+# 读取可返回的目录配置，方向键和取消保留独立动作。
+function Read-ReleaseSourceDirectory {
+    param([string]$Parent)
+    Write-JobsEnterChoiceText ("拖入新附件目录；回车使用默认目录；← 或 :back 返回${Parent}：") -NoNewline -Question
+    $answer = New-Object Text.StringBuilder
+    while ($true) {
+        $key = [Console]::ReadKey($true)
+        switch ($key.Key) {
+            'LeftArrow' {
+                while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
+                [Console]::WriteLine()
+                return @{ Action = 'back'; Value = '' }
+            }
+            'Escape' {
+                [Console]::WriteLine()
+                return @{ Action = 'cancel'; Value = '' }
+            }
+            'Enter' {
+                [Console]::WriteLine()
+                if ($answer.ToString() -ceq ':back') { return @{ Action = 'back'; Value = '' } }
+                return @{ Action = 'selected'; Value = $answer.ToString() }
+            }
+            'Backspace' {
+                if ($answer.Length -gt 0) {
+                    $length = 1
+                    if ($answer.Length -ge 2 -and [char]::IsSurrogatePair($answer[$answer.Length - 2], $answer[$answer.Length - 1])) {
+                        $length = 2
+                    }
+                    [void]$answer.Remove($answer.Length - $length, $length)
+                    [Console]::Write("`b `b")
+                }
+            }
+            default {
+                if (($key.Modifiers -band [ConsoleModifiers]::Control) -and $key.Key -in @('D', 'Z')) {
+                    [Console]::WriteLine()
+                    return @{ Action = 'cancel'; Value = '' }
+                }
+                if (-not [char]::IsControl($key.KeyChar)) {
+                    [void]$answer.Append($key.KeyChar)
+                    [Console]::Write($key.KeyChar)
+                }
+            }
+        }
+    }
+}
+# 目录和附件各占一页；从附件页返回后可重新指定来源。
 function Select-ReleaseFiles {
     Test-ReleaseBranchAndTag
     $script:ReleaseState.Plan = Get-ReleaseSnapshot (Join-Path $script:ReleaseState.WorkDir 'plan')
     $default = Join-Path $script:ReleaseState.RepoDir ('Releases/' + $script:ReleaseState.Tag)
     if (-not (Test-Path -LiteralPath $default -PathType Container)) { $default = $script:ReleaseState.RepoDir }
-    if ($script:ReleaseState.SourceDir) { $default = $script:ReleaseState.SourceDir }
     if ($script:ReleaseState.SourceOption) { $default = $script:ReleaseState.SourceOption }
-    Write-ReleaseLog ('➤ 新附件默认目录：' + $default)
-    $inputPath = Read-ReleaseInput '拖入新附件目录；回车使用默认目录；:back 返回上一选择器'
-    if ($inputPath -ceq ':back') { $script:ReleaseState.Action = 'back'; return }
-    if ($inputPath -ceq '') { $inputPath = $default }
-    $script:ReleaseState.SourceDir = Resolve-ReleaseDirectory $inputPath
-    $names = @(); $labels = @()
-    foreach ($asset in $script:ReleaseState.Plan.Assets) {
-        $item = Get-ReleaseSourceFile $script:ReleaseState.SourceDir $asset.name
-        if ($item) { $names += $asset.name; $labels += '{0}｜{1} 字节' -f $asset.name, $item.Length }
+    $parent = $script:ReleaseState.Steps[$script:ReleaseState.Steps.Count - 2]
+    while ($true) {
+        if ($script:ReleaseState.SourceDir) { $default = $script:ReleaseState.SourceDir }
+        Write-ReleaseLog ('➤ 新附件默认目录：' + $default)
+        $inputPath = Read-ReleaseSourceDirectory $parent
+        if ($inputPath.Action -cne 'selected') { $script:ReleaseState.Action = $inputPath.Action; return }
+        $path = $inputPath.Value
+        if ($path -ceq '') { $path = $default }
+        $sourceDirectory = Resolve-ReleaseDirectory $path
+        if ($sourceDirectory -cne $script:ReleaseState.SourceDir) { $script:ReleaseState.Queries.Remove('附件') }
+        $script:ReleaseState.SourceDir = $sourceDirectory
+        $names = @(); $labels = @()
+        foreach ($asset in $script:ReleaseState.Plan.Assets) {
+            $item = Get-ReleaseSourceFile $script:ReleaseState.SourceDir $asset.name
+            if ($item) { $names += $asset.name; $labels += '{0}｜{1} 字节' -f $asset.name, $item.Length }
+        }
+        if ($names.Count -eq 0) { Write-ReleaseLog '⚠ 该目录没有可替换的同名非空普通文件。' }
+        Select-ReleaseFzf '附件' $labels -Multiple -Back '新附件目录'
+        if ($script:ReleaseState.Action -ceq 'back') { continue }
+        if ($script:ReleaseState.Action -ceq 'selected') { $script:ReleaseState.Selected = @($script:ReleaseState.Picked | ForEach-Object { $names[$_] }) }
+        return
     }
-    if ($names.Count -eq 0) { Write-ReleaseLog '⚠ 该目录没有可替换的同名非空普通文件。' }
-    Select-ReleaseFzf '附件' $labels -Multiple -Back $script:ReleaseState.Steps[$script:ReleaseState.Steps.Count - 2]
-    if ($script:ReleaseState.Action -ceq 'selected') { $script:ReleaseState.Selected = @($script:ReleaseState.Picked | ForEach-Object { $names[$_] }) }
 }
 # 循环导航至真实上一层，未完成计划时不备份、不上传。
 function Read-ReleasePlan {

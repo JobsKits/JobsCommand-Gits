@@ -54,7 +54,7 @@ chmod +x './【MacOS】♻️双击Git 提交回退.command'
 - “上一提交”可选 `soft` 或 `hard`，目标为 `HEAD^`，左方向键返回模式菜单。
 - “tag”先按标签选择目标，再选择 soft / hard；方式面板左键返回 tag 列表，tag 列表左键返回模式菜单。“reflog”选择记录后固定 soft，列表左键返回模式菜单。
 - 任意选择层按 `Esc` 取消整个回退流程；空选也不执行回退。没有 tag / reflog 时提示并返回模式菜单；fzf 或 Git 执行失败保留失败状态。
-- 选择全部完成后才执行一次回退；hard 额外要求精确输入大写 `YES`。返回、取消和确认不通过均不执行回退；结果写入同名临时日志。
+- 选择全部完成后才执行一次回退；hard 确认页支持 `←` 返回 soft / hard 选择，并要求精确输入大写 `YES` 才执行。返回、取消和确认不通过均不执行回退；结果写入同名临时日志。
 
 ## <span id="jobs-toc-heading-5" data-jobs-toc="v2">四、环境与依赖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 

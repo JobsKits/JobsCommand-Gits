@@ -1329,14 +1329,43 @@ ask_run() {
   IFS= read -r "input?$(jobs_prompt_render "➤ ")"
   [[ -n "$input" ]]
 }
-# 收集并校验用户输入，决定后续执行路径。
+# 左方向键结束当前编辑，并将返回动作与字符串输入分开。
+jobs_config_back_widget() {
+  config_back=1
+  BUFFER=''
+  # 页切换前清掉已排队的按键，上一页只接受返回后重新按下的键。
+  local pending_key=''
+  while IFS= read -sk 1 -t 0.15 pending_key 2>/dev/null; do
+    :
+  done
+  zle accept-line
+}
+# 仅读取配置页；专用键位不改动用户的默认绑定。
+jobs_read_config_line() {
+  local KEYTIMEOUT=30 sequence=''
+  local prompt="$1" answer='' config_back=0 read_result=0
+  if [[ -t 0 ]]; then
+    zle -N jobs_config_back_widget
+    bindkey -N jobs-config-line emacs
+    for sequence in $'\e[D' $'\eOD' $'\e\e[D' $'\e\eOD' $'\e[1;'{2..8}D; do
+      bindkey -M jobs-config-line "$sequence" jobs_config_back_widget || { read_result=1; break; }
+    done
+    (( read_result != 0 )) || vared -e -M jobs-config-line -m jobs-config-line -p "${prompt//\%/%%}" answer || read_result=$?
+    bindkey -D jobs-config-line
+    (( config_back == 0 )) || return 10
+    (( read_result == 0 )) || return 1
+  else
+    IFS= read -r "answer?$prompt" || return 1
+  fi
+  REPLY="$answer"
+}
+# hard 回退仍要求精确 YES，左键回去修改回退方式。
 confirm_yes() {
   echo ""
   warn_echo "⚠ $1"
-  jobs_prompt_output --question gray_echo "危险操作必须输入全大写 YES（区分大小写） 后回车；其它输入一律取消。"
-  local input=""
-  IFS= read -r "input?$(jobs_prompt_render "➤ ")"
-  [[ "$input" == "YES" ]]
+  jobs_prompt_output --question gray_echo "输入全大写 YES 后回车确认，← 返回回退方式，其他输入取消。"
+  jobs_read_config_line "$(jobs_prompt_render "➤ ")" || return $?
+  [[ "$REPLY" == YES ]]
 }
 # 封装 inject_shellenv_block 对应的独立处理逻辑。
 inject_shellenv_block() {
@@ -1523,12 +1552,12 @@ run_original_logic() {
       --bind="start:pos(${RESET_MENU_POSITION[$menu_key]:-1})"
       --prompt="$prompt")
     if [[ "$has_parent" == 1 ]]; then
-      selector_options+=(--expect=left --header="$header｜← 返回上一层｜Esc 取消流程")
+      selector_options+=(--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left --header="$header｜← 返回上一层｜Esc 取消流程")
     else
       selector_options+=(--header="$header｜回车选择｜Esc 取消流程")
     fi
     RESET_SELECTION=""
-    selection_output="$(printf '%s\n' "$@" | fzf "${selector_options[@]}")" || selector_result=$?
+    selection_output="$(printf '%s\n' "$@" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND fzf "${selector_options[@]}")" || selector_result=$?
     case "$selector_result" in
       0|1) ;;
       130) return 130 ;;
@@ -1537,7 +1566,14 @@ run_original_logic() {
     RESET_MENU_QUERY[$menu_key]="${selection_output%%$'\n'*}"
     selected_row="${selection_output#*$'\n'}"
     if [[ "$has_parent" == 1 ]]; then
-      [[ "${selected_row%%$'\n'*}" != left ]] || return 10
+      if [[ "${selected_row%%$'\n'*}" == (left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left) ]]; then
+        local queued_key=''
+        # 退页后必须重新按键，避免将离开页排队的回车交给上一页。
+        if [[ -t 0 || -t 2 ]]; then
+          while IFS= read -sk 1 -t 0.15 queued_key 2>/dev/null; do :; done
+        fi
+        return 10
+      fi
       selected_row="${selected_row#*$'\n'}"
     fi
     (( selector_result == 0 )) || return 11
@@ -1645,7 +1681,10 @@ run_original_logic() {
   perform_git_reset() {
     local mode="$1" target="$2"
     if [[ "$mode" == hard ]]; then
-      confirm_yes "hard 回退到 $target 将丢弃已跟踪工作区及暂存改动。" || return 130
+      local confirmation_result=0
+      confirm_yes "hard 回退到 $target 将丢弃已跟踪工作区及暂存改动。" || confirmation_result=$?
+      (( confirmation_result == 10 )) && return 10
+      (( confirmation_result == 0 )) || return 130
     fi
     if ! git reset "--$mode" "$target"; then
       error_echo "Git $mode 回退失败：$target"
@@ -1655,9 +1694,14 @@ run_original_logic() {
   }
   # 选择上一提交的回退方式，左键返回模式菜单。
   reset_to_previous_commit() {
-    select_reset_option previous-mode 1 "📦 回退方式：" "目标 HEAD^" \
-      "soft 回退（保留更改）" "hard 回退（清除所有更改）" || return $?
-    perform_git_reset "${RESET_SELECTION%% *}" 'HEAD^'
+    local result_code=0
+    while true; do
+      select_reset_option previous-mode 1 "📦 回退方式：" "目标 HEAD^" \
+        "soft 回退（保留更改）" "hard 回退（清除所有更改）" || return $?
+      result_code=0
+      perform_git_reset "${RESET_SELECTION%% *}" 'HEAD^' || result_code=$?
+      (( result_code == 10 )) || return "$result_code"
+    done
   }
   # 逐层选择标签与回退方式，返回时重新展示真实上层。
   reset_to_tag() {
@@ -1675,14 +1719,15 @@ run_original_logic() {
       fi
       previous_tag="$tag"
       selection_result=0
-      select_reset_option tag-mode 1 "📦 回退方式：" "目标 tag：$tag" \
-        "soft 回退到 tag $tag" "hard 回退到 tag $tag" || selection_result=$?
-      if (( selection_result == 10 )); then
-        continue
-      fi
-      (( selection_result == 0 )) || return "$selection_result"
-      perform_git_reset "${RESET_SELECTION%% *}" "$tag"
-      return $?
+      while true; do
+        selection_result=0
+        select_reset_option tag-mode 1 "📦 回退方式：" "目标 tag：$tag" \
+          "soft 回退到 tag $tag" "hard 回退到 tag $tag" || selection_result=$?
+        (( selection_result == 10 )) && break
+        (( selection_result == 0 )) || return "$selection_result"
+        perform_git_reset "${RESET_SELECTION%% *}" "$tag" || selection_result=$?
+        (( selection_result == 10 )) || return "$selection_result"
+      done
     done
   }
   # 选择 reflog 记录，左键返回模式菜单，选定后仅执行 soft。

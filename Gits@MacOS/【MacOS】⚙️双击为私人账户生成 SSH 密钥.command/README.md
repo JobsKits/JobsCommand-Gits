@@ -54,7 +54,7 @@ chmod +x './【MacOS】⚙️双击为私人账户生成 SSH 密钥.command'
 
 - 使用 [**fzf**](https://github.com/junegunn/fzf) 选择 ED25519（默认高亮）或 RSA 4096；方向键或 Tab 移动、回车确认，取消行 / Esc / 空选 / 选择器失败均不生成密钥。菜单还可打开 GitHub 公钥网页、本机密钥文件夹或 [Token 网页](https://github.com/settings/tokens)，操作后返回算法选择。
 - 算法区别：ED25519 密钥更短、签名通常更快，推荐现代环境使用；RSA 4096 主要兼容不支持 ED25519 的旧系统，位数更大不等于安全性一定更高。[GitHub 官方算法说明](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent)。
-- 邮箱是唯一必需文字输入；默认 `295060456@qq.com`，可回车使用或输入替换。算法和邮箱确定后直接执行，不再重复确认。
+- 邮箱是唯一必需文字输入；默认 `295060456@qq.com`，可回车使用或输入替换，也可按 `←` 返回算法选择。算法和邮箱确定后直接执行，不再重复确认。
 - 新密钥使用空口令，默认文件名为 `id_ed25519_personal` / `id_rsa_personal`；同算法、同邮箱且公私钥验证匹配时复用，文件已占用则追加邮箱摘要及序号，不覆盖已有密钥。优先复用当前 ssh-agent，无法连接时启动当前会话 agent，再加载本次私钥，不向 Shell 配置反复追加启动行。
 - 在配置 SSH 前尝试新建密钥目录 `README.md`，说明 `config`、个人私钥、`.pub` 公钥与 `known_hosts` 的用途、公私钥区别、安全保管及登记后的测试步骤；同时标明本轮实际文件名，解释 RSA 4096 与冲突后缀命名。正文内嵌于脚本，不依赖工程中的 README，也不读取私钥正文或写入 Token / 密码。使用独占创建保护并发，任意同名项先到先保留；说明写入失败仅警告，继续原有 SSH 配置流程，单独测试连接不会创建说明。
 - 复制 `.pub` 公钥。[**GitHub CLI**](https://cli.github.com/) 已登录，输入邮箱属于该账号已验证邮箱且有公钥权限时自动登记，已登记的不重复上传；否则明确显示待完成并打开 GitHub 官方公钥页面。邮箱不是 GitHub 授权凭据，认证失效时仍需在官方页面处理。

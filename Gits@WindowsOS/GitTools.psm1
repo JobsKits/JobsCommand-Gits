@@ -85,7 +85,7 @@ function Test-JobsFzfPath {
         $version = Invoke-JobsFzfProcess $Path @('--version') -Probe
         if ($version.Code -ne 0) { return $false }
         $marker = '__JOBS_FZF_HEALTH__'
-        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
+        $probe = Invoke-JobsFzfProcess $Path @('--filter', $marker, '--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', '--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(1)') @("P`t$marker") -Probe
         return ($probe.Code -eq 0 -and $probe.Lines.Count -gt 0 -and $probe.Lines[-1] -ceq "P`t$marker")
     } catch [Management.Automation.PipelineStoppedException] { throw } catch { return $false }
 }
@@ -246,14 +246,17 @@ function Select-JobsFzfItems {
         $navigation = if ($Child) { '← 返回上一层' } else { '← 取消' }
         $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；回车确认；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
-        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
+        $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
         if ($environment.Contains('NO_COLOR') -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -ieq 'dumb') { $arguments += @('--color=bw', '--no-bold') }
         $result = Invoke-JobsFzfProcess $fzf $arguments @($rows)
         $lines = @($result.Lines)
         $query = if ($lines.Count -gt 0) { [string]$lines[0] } else { '' }
         $key = if ($lines.Count -gt 1) { [string]$lines[1] } else { '' }
         if ($null -ne $State) { $State.Query = $query; $State.Checked = @($selected) }
-        if ($key -ceq 'left') { return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() } }
+        if ($key -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$') {
+            if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
+            return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() }
+        }
         if ($result.Code -in @(1, 130)) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($result.Code -ne 0) { throw ('fzf 选择失败，退出码：' + $result.Code) }
         $record = if ($lines.Count -eq 3) { [string]$lines[2] } else { '' }
@@ -1600,17 +1603,62 @@ function Confirm-JobsSshCliIntro {
     if ($answer -ne '') { Write-JobsSshLog '已取消，未配置密钥。'; return $false }
     return $true
 }
-# 邮箱只收集一次，空输入使用指定默认值，非法输入直接停止。
+# 可返回的终端文本页单独传递返回、取消和输入。
+function Read-JobsConfigurationText {
+    param([string]$Prompt)
+    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline -Question
+    $answer = New-Object Text.StringBuilder
+    while ($true) {
+        $key = [Console]::ReadKey($true)
+        switch ($key.Key) {
+            'LeftArrow' {
+                while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
+                [Console]::WriteLine()
+                return @{ Action = 'back'; Value = '' }
+            }
+            'Escape' {
+                [Console]::WriteLine()
+                return @{ Action = 'cancel'; Value = '' }
+            }
+            'Enter' {
+                [Console]::WriteLine()
+                return @{ Action = 'selected'; Value = $answer.ToString() }
+            }
+            'Backspace' {
+                if ($answer.Length -gt 0) {
+                    $length = 1
+                    if ($answer.Length -ge 2 -and [char]::IsSurrogatePair($answer[$answer.Length - 2], $answer[$answer.Length - 1])) {
+                        $length = 2
+                    }
+                    [void]$answer.Remove($answer.Length - $length, $length)
+                    [Console]::Write("`b `b")
+                }
+            }
+            default {
+                if (($key.Modifiers -band [ConsoleModifiers]::Control) -and $key.Key -in @('D', 'Z')) {
+                    [Console]::WriteLine()
+                    return @{ Action = 'cancel'; Value = '' }
+                }
+                if (-not [char]::IsControl($key.KeyChar)) {
+                    [void]$answer.Append($key.KeyChar)
+                    [Console]::Write($key.KeyChar)
+                }
+            }
+        }
+    }
+}
+# 空邮箱使用指定默认值，非法输入直接停止。
 function Read-JobsSshEmail {
     $default=Get-JobsSshDefaultEmail
     $prompt='个人邮箱'
     if ($default) { $prompt+="（直接回车使用 $default）" }
-    $email=Read-JobsEnterChoiceHost $prompt
-    if ($null -eq $email) { throw '输入已结束，未配置密钥。' }
+    $inputValue = Read-JobsConfigurationText ($prompt + '；← 返回算法选择，Esc 取消')
+    if ($inputValue.Action -ne 'selected') { return $inputValue }
+    $email = $inputValue.Value
     if (-not $email) { $email=$default }
     $email=$email.Trim()
     if (-not $email -or $email -notmatch '^[^\s@]+@[^\s@]+\.[^\s@]+$') { throw '邮箱无效，未配置密钥。' }
-    return $email
+    return @{ Action = 'selected'; Value = $email }
 }
 # CLI 平台检查独立封装，非 Windows 不执行真实 SSH 配置。
 function Test-JobsSshCliEnvironment {
@@ -1621,32 +1669,95 @@ function Test-JobsSshCliEnvironment {
 function Invoke-JobsSshKey {
     if (-not (Confirm-JobsSshCliIntro)) { return }
     Test-JobsSshCliEnvironment
-    $algorithm=Select-JobsSshAlgorithm
-    $email=Read-JobsSshEmail
-    Start-JobsSshCliLog
-    [void](Invoke-JobsSshSetup -Email $email -Algorithm $algorithm)
+    while ($true) {
+        $algorithm = Select-JobsSshAlgorithm
+        $email = Read-JobsSshEmail
+        if ($email.Action -eq 'back') { continue }
+        if ($email.Action -ne 'selected') { return }
+        Start-JobsSshCliLog
+        [void](Invoke-JobsSshSetup -Email $email.Value -Algorithm $algorithm)
+        return
+    }
 }
 # GitHub API 通过 gh 已登录身份，避免明文 Token 输入与日志。
 function Invoke-JobsCreateRepository {
-    $name=Read-JobsEnterChoiceHost '新仓名'; if ($name -notmatch '^[A-Za-z0-9_.-]+$') { throw '仓名无效。' }
-    $visibility=Select-JobsItem '可见性' @('private','public')
+    $name = ''
+    $visibilityState = @{}
+    $page = 'name'
+    :configuration while ($true) {
+        switch ($page) {
+            'name' {
+                $namePrompt = if ($name) { "新仓名（回车保留 $name）" } else { '新仓名' }
+                $inputName = Read-JobsEnterChoiceHost $namePrompt
+                if (-not $inputName) { $inputName = $name }
+                if ($inputName -notmatch '^[A-Za-z0-9_.-]+$') { throw '仓名无效。' }
+                if ($inputName -cne $name) { $visibilityState = @{} }
+                $name = $inputName
+                $page = 'visibility'
+            }
+            'visibility' {
+                $choice = Select-JobsFzfItems '可见性' @('private','public') -Child -State $visibilityState
+                if ($choice.Action -eq 'back') { $page = 'name'; continue configuration }
+                if ($choice.Action -ne 'selected') { throw '选择已取消，未创建仓库。' }
+                $visibility = $choice.Items[0]
+                $page = 'confirm'
+            }
+            'confirm' {
+                Write-JobsLog "风险：在当前 gh 登录账号创建 $visibility 仓库 $name；此操作创建真实远端。"
+                $confirmation = Read-JobsConfigurationText '仅输入全大写 YES 执行；← 返回可见性；其它输入或 Esc 取消'
+                if ($confirmation.Action -eq 'back') { $page = 'visibility'; continue configuration }
+                if ($confirmation.Action -ne 'selected' -or $confirmation.Value -cne 'YES') { throw '用户已取消，未创建仓库。' }
+                break configuration
+            }
+        }
+    }
     [void](Invoke-JobsNative 'gh' @('auth','status','--hostname','github.com'))
-    Confirm-JobsYes "在当前 gh 登录账号创建 $visibility 仓库 $name；此操作创建真实远端。"
     $result=Invoke-JobsNative 'gh' @('api','--hostname','github.com','user/repos','--method','POST','-f',('name='+$name),'-F',('private='+($visibility -eq 'private').ToString().ToLowerInvariant()),'--jq','.html_url')
     if ($result.Text -notmatch '^https://github\.com/[^/]+/[^/]+$') { throw '返回地址异常，请先检查远端，避免重复创建。' }
     Start-Process $result.Text
 }
 # 视频二进制上传一次，结果验证后复制地址，不修改 README。
 function Invoke-JobsVideoUpload {
-    $repo=(Read-JobsEnterChoiceHost 'GitHub 仓库地址或 owner/repo').Trim().TrimEnd('/') -replace '^https://github\.com/','' -replace '^git@github\.com:','' -replace '\.git$',''
-    if ($repo -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw '仓库格式无效。' }
-    $file=Get-Item -LiteralPath (Read-JobsEnterChoiceHost '视频路径').Trim('"') -ErrorAction Stop
     $content=@{'.mp4'='video/mp4';'.mov'='video/quicktime';'.webm'='video/webm'}
-    if ($file.PSIsContainer -or $file.Length -le 0 -or -not $content.ContainsKey($file.Extension.ToLowerInvariant())) { throw '需要非空 MP4/MOV/WEBM 文件。' }
+    $page = 'repository'
+    $repo = ''
+    $lastFile = ''
+    :configuration while ($true) {
+        switch ($page) {
+            'repository' {
+                $repoPrompt = if ($repo) { "GitHub 仓库地址或 owner/repo（回车保留 $repo）" } else { 'GitHub 仓库地址或 owner/repo' }
+                $inputRepo = Read-JobsEnterChoiceHost $repoPrompt
+                if (-not $inputRepo) { $inputRepo = $repo }
+                $nextRepo=$inputRepo.Trim().TrimEnd('/') -replace '^https://github\.com/','' -replace '^git@github\.com:','' -replace '\.git$',''
+                if ($nextRepo -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw '仓库格式无效。' }
+                if ($repo -cne $nextRepo) { $lastFile = '' }
+                $repo = $nextRepo
+                $page = 'file'
+            }
+            'file' {
+                $filePrompt = if ($lastFile) { "视频路径（回车保留 $lastFile）" } else { '视频路径' }
+                $inputFile = Read-JobsConfigurationText ($filePrompt + '；← 返回仓库输入；Esc 取消')
+                if ($inputFile.Action -eq 'back') { $page = 'repository'; continue configuration }
+                if ($inputFile.Action -ne 'selected') { throw '用户已取消，未上传视频。' }
+                $candidate = if ($inputFile.Value) { $inputFile.Value.Trim('"') } else { $lastFile }
+                if (-not $candidate) { throw '视频路径不能为空。' }
+                $file = Get-Item -LiteralPath $candidate -ErrorAction Stop
+                if ($file.PSIsContainer -or $file.Length -le 0 -or -not $content.ContainsKey($file.Extension.ToLowerInvariant())) { throw '需要非空 MP4/MOV/WEBM 文件。' }
+                $lastFile = $file.FullName
+                $page = 'confirm'
+            }
+            'confirm' {
+                Write-JobsLog "风险：上传 $($file.FullName) 为 GitHub 附件：$repo；重复运行产生新附件，删除限制见 README。"
+                $confirmation = Read-JobsConfigurationText '仅输入全大写 YES 执行；← 返回视频路径；其它输入或 Esc 取消'
+                if ($confirmation.Action -eq 'back') { $page = 'file'; continue configuration }
+                if ($confirmation.Action -ne 'selected' -or $confirmation.Value -cne 'YES') { throw '用户已取消，未上传视频。' }
+                break configuration
+            }
+        }
+    }
     [void](Invoke-JobsNative 'gh' @('auth','status','--hostname','github.com'))
     $metadata=(Invoke-JobsNative 'gh' @('api','--hostname','github.com',('repos/'+$repo),'--jq','[.id,.permissions.push] | @tsv') -Quiet).Text -split "`t"
     if ($metadata.Count -ne 2 -or $metadata[1] -ne 'true') { throw '需要目标仓库写权限。' }
-    Confirm-JobsYes "上传视频为 GitHub 附件：$repo；重复运行产生新附件，删除限制见 README。"
     $result=Invoke-JobsNative 'gh' @('api','https://uploads.github.com/user-attachments/assets','--method','POST','--header','Content-Type: application/octet-stream','--input',$file.FullName,'--raw-field',('name='+$file.Name),'--raw-field',('content_type='+$content[$file.Extension.ToLowerInvariant()]),'--raw-field',('repository_id='+$metadata[0]),'--jq','.url')
     if ($result.Text -notmatch '^https://github\.com/user-attachments/assets/[A-Za-z0-9-]+$') { throw '返回异常；先检查是否已上传，勿盲目重试。' }
     Set-Clipboard -Value $result.Text

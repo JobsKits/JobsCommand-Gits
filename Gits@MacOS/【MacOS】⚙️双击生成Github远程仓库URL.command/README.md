@@ -49,7 +49,7 @@ chmod +x './【MacOS】⚙️双击生成Github远程仓库URL.command'
 > **目的：** 在 GitHub 创建远端仓库，并输出、打开 API 返回的网页地址。
 
 - 检查 Homebrew 与 jq；jq 缺失时执行 `brew install jq`。
-- 交互输入 GitHub 用户名、个人访问令牌和仓库名；用户名仅收集，API 根据令牌确定账户。
+- 交互输入 GitHub 用户名、个人访问令牌和仓库名。API 根据令牌确定账户。令牌输入与仓名页都可按左键回到实际上一页。
 - 向 `https://api.github.com/user/repos` 发送 POST，只提交 `name` 字段；未提供 private/public 菜单。
 - 用 jq 读取 `html_url`，在终端输出，并优先调用 `xdg-open`、否则 macOS `open`。
 
@@ -59,7 +59,7 @@ chmod +x './【MacOS】⚙️双击生成Github远程仓库URL.command'
 
 ## <span id="jobs-toc-heading-6" data-jobs-toc="v2">五、副作用、限制与日志 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-- 令牌由普通 `read` 读取，会在终端回显；不能在共享终端运行，也不要把令牌复制到日志或截图。
+- 交互终端中令牌输入不回显。令牌页按 `←` 返回用户名，仓名页按 `←` 返回令牌输入。首次输入令牌不能为空。
 - 源码没有 HTTP 状态和 API 错误分支校验；输出 success 或 `null` 不代表远端一定创建成功，应核对网页与 API 错误。
 - 该脚本会在账户创建真实仓库；不初始化本地仓库、不添加 origin、不提交或推送。
 - 日志为系统临时目录中的 `【MacOS】⚙️双击生成Github远程仓库URL.log`，以脚本结束时打印的实际位置为准。脚本未保证业务命令全部 stdout / stderr 都写入日志。

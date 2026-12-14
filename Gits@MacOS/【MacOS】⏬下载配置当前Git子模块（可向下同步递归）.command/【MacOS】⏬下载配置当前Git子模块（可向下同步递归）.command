@@ -791,6 +791,61 @@ jobs_prompt_format() {
   '
 }
 # read 的命令替换会使 stdout 成为管道，按输入与提示所在 stderr 判断终端。
+# 把终端左键作为导航动作，已输入的内容不能落入执行确认。
+# 退页后等当前按键队列安静，再显示上一页，避免旧回车确认新页面。
+jobs_config_drain_input() {
+    [[ -t 0 || -t 2 ]] || return 0
+    local pending_key='' started=$SECONDS
+    while IFS= read -r -s -k 1 -t 0.15 pending_key 2>/dev/null; do
+        [[ "$pending_key" != $'\003' && "$pending_key" != $'\004' ]] || return 130
+        (( SECONDS - started < 2 )) || return 130
+    done
+    return 0
+}
+
+# 终端的普通、应用光标和带修饰键的左方向键共用返回动作。
+jobs_config_bind_left() {
+    local keymap="$1" widget="$2" modifier
+    bindkey -M "$keymap" $'\e[D' "$widget" &&
+        bindkey -M "$keymap" $'\eOD' "$widget" &&
+        bindkey -M "$keymap" $'\e\e[D' "$widget" &&
+        bindkey -M "$keymap" $'\e\eOD' "$widget" || return 1
+    for modifier in {2..8}; do
+        bindkey -M "$keymap" $'\e[1;'"$modifier"D "$widget" || return 1
+    done
+}
+
+jobs_config_back_widget() {
+  config_back_requested=1
+  BUFFER=""
+  zle accept-line
+}
+
+jobs_read_config_answer() {
+  local prompt="${1//\%/%%}" keymap=jobs-config-answer
+  local config_back_requested=0 result_code=0 KEYTIMEOUT=30
+  if [[ ! -t 0 ]]; then
+    IFS= read -r "answer?$1"
+    return $?
+  fi
+  if jobs_prompt_color_ready; then
+    prompt=$'%{\033[1;31m%}'"$prompt"$'%{\033[0m%}'
+  fi
+  zle -N jobs_config_back_widget || return 1
+  bindkey -N "$keymap" emacs || return 1
+  jobs_config_bind_left "$keymap" jobs_config_back_widget &&
+    bindkey -M "$keymap" '^I' self-insert &&
+    vared -e -M "$keymap" -m "$keymap" -p "$prompt" answer || result_code=$?
+  bindkey -D "$keymap"
+  zle -D jobs_config_back_widget
+  if (( config_back_requested )); then
+    jobs_config_drain_input || return $?
+    return 10
+  fi
+  [[ "$answer" != *$'\e'* ]] || return 130
+  return "$result_code"
+}
+
 jobs_prompt_render() {
   local jobs_prompt_color=0
   if [ -t 0 ] && [ -t 2 ] && jobs_prompt_color_ready; then jobs_prompt_color=1; fi
@@ -1070,7 +1125,7 @@ jobs_fzf_probe() {
   jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND "$candidate" --version >/dev/null 2>&1 || return 1
   output="$(print -r -- "P"$'\t'"$probe" | jobs_fzf_bounded_probe /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$candidate" --filter="$probe" --delimiter=$'\t' --with-nth=2.. --no-multi --sync --print-query --layout=reverse --height=60% --border \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-alt-left,ctrl-shift-left,ctrl-alt-shift-left --header='↑/↓ 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消')" || result=$?
   (( result == 0 )) && [[ "${output##*$'\n'}" == P$'\t'"$probe" ]]
 }
 
@@ -1162,14 +1217,15 @@ jobs_fzf_pick() {
   done
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left --header="$header")" || result=$?
+      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-alt-left,ctrl-shift-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
     key="${selected%%$'\n'*}"
     record="${selected#*$'\n'}"
   fi
-  if [[ "$key" == left ]]; then
+  if [[ "$key" == left || "$key" == *-left ]]; then
+    jobs_config_drain_input || return $?
     [[ "$level" == root ]] && return 130 || return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
@@ -3655,13 +3711,15 @@ select_configured_submodules_interactive() {
   selected="$(printf '%s\n' "${CONFIG_PATHS[@]}" |
     FZF_CONFIG_PREVIEW_FILE="$preview_file" FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE= fzf \
       --multi --height=100% --border --reverse \
-      --prompt='选择子模块 > ' --expect=left \
+      --prompt='选择子模块 > ' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-alt-left,ctrl-shift-left,ctrl-alt-shift-left \
       --preview='cat "$FZF_CONFIG_PREVIEW_FILE"' \
       --preview-window='up,60%,border-bottom,nowrap' \
       --header='回车勾选 / 取消，空格确认，Ctrl+A 全选，Ctrl+D 清空，← 返回主菜单，Esc 取消脚本' \
       --bind='enter:toggle,ctrl-a:select-all,ctrl-d:deselect-all' \
       --bind='space:transform:if [ "${FZF_SELECT_COUNT:-0}" -gt 0 ]; then echo accept; else echo "change-header:请先回车勾选项目；← 返回主菜单，Esc 取消脚本"; fi')" || picker_result=$?
-  if [[ "${selected%%$'\n'*}" == left ]]; then
+  local pressed_key="${selected%%$'\n'*}"
+  if [[ "$pressed_key" == left || "$pressed_key" == *-left ]]; then
+    jobs_config_drain_input || return $?
     return 2
   fi
   if (( picker_result != 0 )); then
@@ -3703,14 +3761,16 @@ select_menu_action() {
     "切换同步深度（向下递归 / 仅直属一层）" \
     "退出" \
     | FZF_CONFIG_PREVIEW_FILE="$preview_file" FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE= fzf \
-        --prompt='请选择操作 > ' --expect=left \
+        --prompt='请选择操作 > ' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-alt-left,ctrl-shift-left,ctrl-alt-shift-left \
         --height=100% --border --reverse --sync \
         --preview='cat "$FZF_CONFIG_PREVIEW_FILE"' \
         --preview-window='up,70%,border-bottom,nowrap' \
         --header="当前深度：$(submodule_recursion_label)；← 返回用途选择，Esc 取消。Ctrl+K/J 滚动预览，Ctrl+U/D 翻页。" \
         --bind="start:pos($menu_cursor)" \
         --bind='ctrl-k:preview-up,ctrl-j:preview-down,ctrl-u:preview-page-up,ctrl-d:preview-page-down')" || picker_result=$?
-  if [[ "${selected%%$'\n'*}" == left ]]; then
+  local pressed_key="${selected%%$'\n'*}"
+  if [[ "$pressed_key" == left || "$pressed_key" == *-left ]]; then
+    jobs_config_drain_input || return $?
     print -r -- '__JOBS_BACK_MODE__'
     return 0
   fi
@@ -3734,10 +3794,14 @@ select_submodule_recursion_interactive() {
   [[ "$SUBMODULE_RECURSIVE" == 0 ]] && depth_cursor=2
   selected="$(printf '%s\n' '向下递归（所选子树逐层最新）' '仅直属一层（不拉取下层）' |
     FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE= fzf \
-      --prompt='同步深度 > ' --height=40% --border --reverse --expect=left --sync \
+      --prompt='同步深度 > ' --height=40% --border --reverse --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-alt-left,ctrl-shift-left,ctrl-alt-shift-left --sync \
       --bind="start:pos($depth_cursor)" \
       --header="当前：$(submodule_recursion_label)；← 返回主菜单，Esc 取消脚本。递归不向上、不扩展未选子树。")" || picker_result=$?
-  [[ "${selected%%$'\n'*}" == left ]] && return 0
+  local pressed_key="${selected%%$'\n'*}"
+  if [[ "$pressed_key" == left || "$pressed_key" == *-left ]]; then
+    jobs_config_drain_input || return $?
+    return 0
+  fi
   if (( picker_result != 0 )); then
     [[ "$picker_result" == 130 ]] && return 130
     error_echo "同步深度选择器失败（退出码 $picker_result），原设置保留"
@@ -3876,9 +3940,12 @@ show_script_intro_and_wait() {
     print -u2 -r -- '当前没有可交互输入，请在终端中重新运行。'
     exit 1
   fi
-  if ! read -r "?$(jobs_prompt_render "👉 已了解脚本用途与影响，按回车继续；按 Ctrl+C 取消：")" _; then
+  local answer="" result_code=0
+  jobs_read_config_answer '👉 已了解脚本用途与影响，按回车继续；← 返回用途选择；Ctrl+C 取消：' || result_code=$?
+  (( result_code == 10 )) && return 20
+  if (( result_code != 0 )); then
     print -u2 -r -- '输入已结束，未执行后续业务。'
-    exit 1
+    return 1
   fi
 }
 # 兼容仓库根目录裸脚本和直属同名脚本目录，确认后计算实际父仓。
@@ -4032,6 +4099,7 @@ render_readonly_pull_engine() {
   local -a shared_functions
   shared_functions=(
     jobs_required_clt_tool jobs_fzf_note jobs_fzf_bounded_probe jobs_brew_stop_acquisition_tree
+    jobs_config_back_widget jobs_read_config_answer jobs_config_bind_left jobs_config_drain_input
     jobs_download_validate_settings jobs_download_git jobs_download_remote_branch jobs_download_remote_tip
     jobs_download_marker_signature jobs_download_marker_matches jobs_download_write_marker
     jobs_download_cache_repository jobs_download_checkout_from_cache restore_configured_markdown_toc
@@ -4360,7 +4428,10 @@ show_script_intro_and_wait() {
     exit 1
   fi
   local answer=""
-  IFS= read -r "answer?$(jobs_prompt_render '👉 已了解用途与风险，按回车继续；Ctrl+C 取消：')" || exit 1
+  local result_code=0
+  jobs_read_config_answer '👉 已了解用途与风险，按回车继续；← 返回用途选择；Ctrl+C 取消：' || result_code=$?
+  (( result_code == 10 )) && exit 20
+  (( result_code == 0 )) || exit 1
   [[ -z "$answer" ]] || { print -r -- '已取消。'; exit 2; }
 }
 # 用 AppleScript argv 和 shell 引号传递路径，启动器不执行 Git 业务。
