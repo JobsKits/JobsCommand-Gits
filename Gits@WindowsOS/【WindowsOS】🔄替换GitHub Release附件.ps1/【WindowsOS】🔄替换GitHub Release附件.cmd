@@ -26,7 +26,7 @@ chcp 65001 >nul
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dpn0.ps1" %*
 set "JOBS_RELEASE_EXIT=%ERRORLEVEL%"
 echo.
-echo Exit code: %JOBS_RELEASE_EXIT%
+powershell.exe -NoLogo -NoProfile -NonInteractive -Command "$n=$env:JOBS_RELEASE_EXIT; $color=if($n -eq '0'){'Green'}else{'Red'}; if([Console]::IsOutputRedirected -or (Test-Path Env:NO_COLOR) -or $env:PLAIN_OUTPUT -eq '1' -or $env:TERM -eq 'dumb'){Write-Host ('Exit code: '+$n+'')}else{Write-Host 'Exit code: ' -NoNewline; Write-Host $n -ForegroundColor $color}" || echo Exit code: %JOBS_RELEASE_EXIT%
 if not defined JOBS_NO_PAUSE pause
 call :__JobsTerminalStyleStop & exit /b %JOBS_RELEASE_EXIT%
 

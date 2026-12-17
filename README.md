@@ -1,5 +1,7 @@
 # `JobsCommand@Gits`
 
+![Tool Git](https://img.shields.io/badge/tool-Git-0369a1) ![Type Scripts](https://img.shields.io/badge/type-Scripts-475569)
+
 ![Jobs出品，必属精品](https://picsum.photos/1500/400)
 
 <!-- jobs-toc:start -->
