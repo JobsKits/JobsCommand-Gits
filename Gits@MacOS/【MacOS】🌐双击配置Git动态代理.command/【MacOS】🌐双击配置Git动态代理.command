@@ -880,8 +880,8 @@ show_script_intro_and_wait() {
     [[ $# != 0 ]] || INTERACTIVE_RUN=1
     local title='' body='' reset='' answer=''
     if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
-        title=$'\033[1;31m'
-        body=$'\033[0;34m'
+        title=$'\033[0;32m'
+        body=$'\033[0;32m'
         reset=$'\033[0m'
     fi
     printf '%sJobs Git 动态代理｜双击安装与精确恢复%s\n' "$title" "$reset"

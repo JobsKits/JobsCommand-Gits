@@ -70,7 +70,7 @@ chmod +x './【MacOS】⚙️双击为私人账户生成 SSH 密钥.command'
 
 ## <span id="jobs-toc-heading-6" data-jobs-toc="v2">五、副作用、限制与日志 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-- 终端先显示用途、作用范围和空口令说明，回车继续、其它输入取消；没有 TTY 或输入结束时停止。只确认一次，算法和邮箱收集成功后自动执行全部步骤。
+- 终端先显示用途、作用范围和空口令说明，直接回车继续，非空输入会重新提示；没有 TTY 或输入结束时停止。只确认一次，算法和邮箱收集成功后自动执行全部步骤。
 - [**Sourcetree**](https://www.sourcetreeapp.com/) 使用本机 OpenSSH 配置。账户页警告图标不单独作为认证结果；以本次私钥的真实认证输出为准，不复制或覆盖其它私钥来消除图标。脚本不自动改未公开稳定的 Sourcetree GUI 设置。
 - 会写入 SSH 配置、密钥和必要的 known_hosts，仅在未占用时新建 `.ssh/README.md`，认证通过后建立本次密钥的 Sourcetree 相对链接，改写剪贴板；在绑定邮箱与 gh 已授权身份匹配时自动登记公钥。不改全局 Git 配置或仓库远端地址，不修改其它账户私钥；空口令密钥须自行妥善保护。
 - 日志为系统临时目录中的 `【MacOS】⚙️双击为私人账户生成 SSH 密钥.log`，以脚本结束时打印的实际位置为准。脚本未保证业务命令全部 stdout / stderr 都写入日志。

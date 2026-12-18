@@ -1,8 +1,7 @@
 #!/bin/zsh
 # 脚本自述：
 # - 脚本名称：【MacOS】⬆️Git添加子模块.command
-# - 核心用途：执行“⬆️Git添加子模块”对应的 Git / Sourcetree 自动化操作。
-# - 影响范围：可能修改当前仓库、工作区、分支、菜单配置或 Git 索引。
+# - 用途与影响：添加、同步并更新 Git 子模块，提交 .gitmodules 和子仓引用变更。
 # - 运行提示：运行后会先打印内置自述；终端模式按回车确认后继续，按 Ctrl+C 可取消。
 # =====================================================================
 # Jobs 标准化脚本外壳
@@ -792,7 +791,7 @@ jobs_terminal_style_bootstrap() {
 jobs_terminal_style_bootstrap "$0" "$@"
 # <<< Jobs terminal style protection v1 <<<
 
-# 仅渲染自述：标题红色加粗，编号正文蓝色常规字重；非彩色终端输出纯文本。
+# 仅渲染自述：标题和正文统一绿色；非彩色终端输出纯文本。
 # >>> Jobs Homebrew install choice >>>
 # 输出安装诊断，避免混入返回的命令路径。
 # JOBS_INPUT_CHOICE_STYLE_BEGIN
@@ -1550,25 +1549,18 @@ jobs_brew_stop_failed_install() {
 # <<< Jobs Homebrew install choice <<<
 jobs_intro_style() {
   local intro_color=0
-  if [ -t 1 ] && [ -n "${TERM:-}" ] && [ "${TERM:-}" != dumb ] &&
-     [ -z "${NO_COLOR+x}" ] && [ "${PLAIN_OUTPUT:-0}" != 1 ] &&
-     [ "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]; then
+  if [[ -t 1 ]] && jobs_prompt_color_ready; then
     intro_color=1
   fi
-  /usr/bin/awk -v color="$intro_color" -v role="${1:-body}" '
+  /usr/bin/awk -v color="$intro_color" '
     BEGIN { esc = sprintf("%c", 27) }
     {
       gsub(esc "\\[[0-9;]*m", "")
       gsub(/\\(033|e|x1[bB])\[[0-9;]*m/, "")
       if (!color || $0 ~ /^[[:space:]]*$/) { print; next }
-      numbered = ($0 ~ /^[[:space:]➤ℹ🔹✔⚠]*([0-9]+[、.)）]|[0-9]+️⃣|[-•])/)
-      heading = ($0 ~ /^[[:space:]]*#{1,6}[[:space:]]/ || $0 ~ /[：:][[:space:]]*$/ || $0 ~ /^[[:space:]]*[=━─-]{3}/)
-      title = (!numbered && (role == "title" || heading))
-      if (role == "auto" && !seen && !numbered) title = 1
-      if ($0 !~ /^[[:space:]]*[=━─-]+[[:space:]]*$/) seen = 1
-      printf "%s%s%s\n", esc (title ? "[1;31m" : "[0;34m"), $0, esc "[0m"
+      printf "%s%s%s\n", esc "[0;32m", $0, esc "[0m"
     }
-  ' | jobs_prompt_filter
+  ' | jobs_url_format "$intro_color" 1
 }
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")" && pwd)"
 SCRIPT_PATH="${SCRIPT_DIR}/$(basename -- "$0")"
@@ -1736,43 +1728,20 @@ brew_install_or_upgrade() {
 }
 # 输出 show readme and wait 对应的说明与结果。
 show_script_intro_and_wait() {
-  clear
-  print -r -- '============================== 脚本内置自述 ==============================' | jobs_intro_style title
+  [[ -t 1 ]] && jobs_prompt_color_ready && clear
   print -r -- '脚本名称：【MacOS】⬆️Git添加子模块.command' | jobs_intro_style title
-  print -r -- '核心用途：执行“⬆️Git添加子模块”对应的 Git 自动化操作。' | jobs_intro_style body
-  print -r -- '影响范围：可能修改当前仓库、工作区、分支或 Git 索引。' | jobs_intro_style body
-  print -r -- '取消方式：确认前按 Ctrl+C 终止，不会继续执行后续业务。' | jobs_intro_style body
-  print -r -- '============================================================================' | jobs_intro_style title
-  echo "" | jobs_intro_style body
-  read -r "?$(jobs_prompt_render "👉 已了解脚本用途与影响，按回车继续；按 Ctrl+C 取消：")" _ || exit 1
+  print -r -- '添加、同步并更新 Git 子模块，提交 .gitmodules 和子仓引用变更。' | jobs_intro_style body
+  local jobs_intro_reply
+  while true; do
+    IFS= read -r "jobs_intro_reply?$(jobs_prompt_render '直接按回车继续，Ctrl+C 取消：')" || exit 1
+    [[ -z "$jobs_intro_reply" ]] && break
+  done
 }
 # 执行 run original logic 对应的独立业务步骤。
 run_original_logic() {
   # ============================= 原脚本业务逻辑区 =============================
   set -euo pipefail
   # ============================ Git 子模块批量管理（模块化调用） ============================
-  # —— 自述 & 用户确认 ——
-  show_intro_and_wait() {
-    cat <<'EOF' | jobs_intro_style auto | jobs_prompt_filter
-  📘 脚本说明
-  ------------------------------------------------------------
-  本脚本用于批量管理 Git 子模块，包含以下流程：
-    1. 切换到脚本所在目录，并确保这是 Git 仓库根目录
-    2. 删除当前仓库下所有已存在的子模块（包括 .gitmodules 配置）
-    3. 重新添加预定义的子模块
-    4. 同步子模块配置并首次拉取
-    5. 将子模块前移到远端分支最新，并【固化到父仓】记录最新 SHA
-    6. 配置远程仓库（交互式输入）
-
-  ⚠️ 注意：
-  运行后将会：彻底清空现有的子模块，并提交一笔清理记录。
-  请确保你已经备份或不再需要原有子模块的数据。
-
-  ------------------------------------------------------------
-EOF
-  jobs_prompt_output --question printf '%s\n' '  按下 [回车] 键继续，或 Ctrl+C 取消。'
-    read -r
-  }
   # —— 简易语义输出（避免外部依赖） ——
   info_echo()    { echo "ℹ️  $*"; }
   # 输出 success echo 对应级别的日志信息。
@@ -2020,7 +1989,6 @@ EOF
   }
   # ================================== main（只调用函数） ==================================
   main() {
-    show_intro_and_wait              # 自述信息 + 等待用户确认
     cd_to_script_dir                 # 切到脚本所在目录
     ensure_repo_initialized          # 初始化父仓（幂等）
     purge_all_submodules             # ✅ 运行前：先删除本文件夹下所有子模块（含索引与 .git/modules）

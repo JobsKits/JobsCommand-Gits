@@ -453,11 +453,11 @@ function Show-ReleaseHelp {
 # 在建立运行目录前说明用途、风险并请求回车。
 function Show-ReleaseIntro {
     param([string[]]$Arguments)
-    Write-JobsEnterChoiceText '【WindowsOS】🔄替换GitHub Release附件.ps1' -ForegroundColor Red
-    Write-JobsEnterChoiceText '1、用途：选择仓库、分支、Release 和本地同名附件，备份后更新远端。' -ForegroundColor Blue
-    Write-JobsEnterChoiceText '2、分支仅校验 Tag 历史，上传内容来自本地；不切分支、不提交推送或移动 Tag。' -ForegroundColor Blue
-    Write-JobsEnterChoiceText '3、精确 YES 后按已备份的附件 ID 删除旧文件，再上传；失败可能只完成一部分。' -ForegroundColor Blue
-    Write-JobsEnterChoiceText '4、fzf 子层 ← 返回上层；Esc / Ctrl+C 取消；日志、快照及 RESTORE.txt 保留在临时目录。' -ForegroundColor Blue
+    Write-JobsEnterChoiceText '【WindowsOS】🔄替换GitHub Release附件.ps1' -ForegroundColor Green
+    Write-JobsEnterChoiceText '1、用途：选择仓库、分支、Release 和本地同名附件，备份后更新远端。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '2、分支仅校验 Tag 历史，上传内容来自本地；不切分支、不提交推送或移动 Tag。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '3、精确 YES 后按已备份的附件 ID 删除旧文件，再上传；失败可能只完成一部分。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '4、fzf 子层 ← 返回上层；Esc / Ctrl+C 取消；日志、快照及 RESTORE.txt 保留在临时目录。' -ForegroundColor Green
     if ($Arguments -ccontains '--help') {
         Show-ReleaseHelp
         return $false
@@ -465,8 +465,12 @@ function Show-ReleaseIntro {
     if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) {
         throw '本工具需要交互终端；请双击 CMD 或在 Windows Terminal 运行。--help 可非交互查看。'
     }
-    $answer = Read-ReleaseInput '已了解用途与影响，按回车继续；其它输入取消'
-    return ($answer -ceq '')
+    do {
+        Write-JobsEnterChoiceText '直接按回车继续，Ctrl+C 取消：' -NoNewline -Question
+        $introAnswer = [Console]::ReadLine()
+        if ($null -eq $introAnswer) { throw '输入已结束，已取消。' }
+    } while ($introAnswer.Length -ne 0)
+    return $true
 }
 # 读取一行并把 EOF 当作停止条件。
 function Read-ReleaseInput {

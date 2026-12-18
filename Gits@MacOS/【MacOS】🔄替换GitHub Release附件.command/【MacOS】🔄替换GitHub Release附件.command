@@ -1722,12 +1722,10 @@ typeset -A FZF_QUERIES=()
 
 # 根据终端能力渲染自述；不初始化日志或更改环境。
 intro_line() {
-  local role="$1" message="$2" color='0;34'
-  [[ "$role" == title ]] && color='1;31'
-  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${NO_COLOR+x}" ]]; then
-    printf '\033[%sm%s\033[0m\n' "$color" "$message"
+  if [[ -t 1 ]] && jobs_prompt_color_ready; then
+    printf '\033[0;32m%s\033[0m\n' "$2"
   else
-    print -r -- "$message"
+    print -r -- "$2"
   fi
 }
 # 展示参数与边界，帮助模式不联网、不创建文件。
@@ -1768,8 +1766,11 @@ show_script_intro_and_wait() {
     print -u2 -r -- '✖ 本工具需要交互终端；请双击或在 Terminal 运行，--help 可非交互查看。'
     exit 1
   fi
-  IFS= read -r "answer?$(jobs_prompt_render '已了解用途与影响，按回车继续；其它输入取消：')" || exit 1
-  [[ -z "$answer" ]] || exit 0
+  local jobs_intro_reply
+  while true; do
+    IFS= read -r "jobs_intro_reply?$(jobs_prompt_render '直接按回车继续，Ctrl+C 取消：')" || exit 1
+    [[ -z "$jobs_intro_reply" ]] && break
+  done
 }
 # 同时输出纯文本日志到终端和本次运行目录。
 log() {

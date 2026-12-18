@@ -1603,16 +1603,18 @@ function Get-JobsSshDefaultEmail {
 }
 # 内置自述只确认一次，任何非空输入取消后续业务。
 function Confirm-JobsSshCliIntro {
-    Write-JobsEnterChoiceText '==================== 私人账户 SSH 密钥配置 ====================' -ForegroundColor Red
-    Write-JobsEnterChoiceText '选择算法并填写邮箱，自动生成或复用个人密钥、配置 OpenSSH，尝试加载 agent、登记 GitHub 公钥并验证连接。' -ForegroundColor Blue
-    Write-JobsEnterChoiceText '影响：当前用户 .ssh、剪贴板及匹配邮箱的 GitHub 公钥；新密钥使用空口令，现有密钥不覆盖。'
-    Write-JobsEnterChoiceText '仅在未占用时新建 .ssh/README.md 用途说明；已有同名文件、链接或目录均保留。'
-    Write-JobsEnterChoiceText 'GitHub 严格认证通过后，以实际账号添加 Sourcetree 普通硬链接；不改原密钥名，冲突文件保留，无需管理员权限。'
-    Write-JobsEnterChoiceText '权限、认证或 SourceTree 设置未完成时逐项说明；不自动提权、安装工具、提交或推送。按 Ctrl+C 随时取消。'
+    Write-JobsEnterChoiceText '==================== 私人账户 SSH 密钥配置 ====================' -ForegroundColor Green
+    Write-JobsEnterChoiceText '选择算法并填写邮箱，自动生成或复用个人密钥、配置 OpenSSH，尝试加载 agent、登记 GitHub 公钥并验证连接。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '影响：当前用户 .ssh、剪贴板及匹配邮箱的 GitHub 公钥；新密钥使用空口令，现有密钥不覆盖。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '仅在未占用时新建 .ssh/README.md 用途说明；已有同名文件、链接或目录均保留。' -ForegroundColor Green
+    Write-JobsEnterChoiceText 'GitHub 严格认证通过后，以实际账号添加 Sourcetree 普通硬链接；不改原密钥名，冲突文件保留，无需管理员权限。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '权限、认证或 SourceTree 设置未完成时逐项说明；不自动提权、安装工具、提交或推送。按 Ctrl+C 随时取消。' -ForegroundColor Green
     if ([Console]::IsInputRedirected) { throw '请在可交互终端或双击 CMD 入口执行；未配置密钥。' }
-    $answer=Read-JobsEnterChoiceHost '已了解用途与影响，按回车继续；其它输入取消'
-    if ($null -eq $answer) { throw '输入已结束，未配置密钥。' }
-    if ($answer -ne '') { Write-JobsSshLog '已取消，未配置密钥。'; return $false }
+    do {
+        Write-JobsEnterChoiceText '直接按回车继续，Ctrl+C 取消：' -NoNewline -Question
+        $introAnswer = [Console]::ReadLine()
+        if ($null -eq $introAnswer) { throw '输入已结束，已取消。' }
+    } while ($introAnswer.Length -ne 0)
     return $true
 }
 # 可返回的终端文本页单独传递返回、取消和输入。
@@ -1847,13 +1849,17 @@ function Invoke-JobsRebuildModules {
 function Invoke-JobsGitTool {
     param([string]$Action,[string]$Title,[string]$Description,[string]$EntryDirectory,[string]$Repository,[switch]$DryRun,[switch]$DirectOnly)
     $script:LogFile=$null; $script:DryRun=[bool]$DryRun
-    Write-JobsEnterChoiceText $Title -ForegroundColor Red
-    Write-JobsEnterChoiceText $Description -ForegroundColor Blue
-    Write-JobsEnterChoiceText '运行范围由目标目录决定；危险步骤必须精确 YES。按 Ctrl+C 取消；日志写入系统临时目录。'
+    Write-JobsEnterChoiceText $Title -ForegroundColor Green
+    Write-JobsEnterChoiceText $Description -ForegroundColor Green
+    Write-JobsEnterChoiceText '运行范围由目标目录决定；危险步骤必须精确 YES。按 Ctrl+C 取消；日志写入系统临时目录。' -ForegroundColor Green
     if ($DryRun -and $Action -notin @('download','associate','align','convert','batch','runtime','rebuild')) { throw '此入口不支持只读预览，未执行。' }
     if (-not $DryRun) {
         if ([Console]::IsInputRedirected) { throw '请通过 CMD 双击入口或交互 PowerShell 执行；没有交互输入时停止。' }
-        if ((Read-JobsEnterChoiceHost '已了解用途与影响，按回车继续；其它取消') -ne '') { return }
+        do {
+            Write-JobsEnterChoiceText '直接按回车继续，Ctrl+C 取消：' -NoNewline -Question
+            $introAnswer = [Console]::ReadLine()
+            if ($null -eq $introAnswer) { throw '输入已结束，已取消。' }
+        } while ($introAnswer.Length -ne 0)
     }
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -and -not $DryRun) { throw '业务入口需要 Windows。macOS 只能进行解析与隔离模块验证。' }
     $script:LogFile=Join-Path ([IO.Path]::GetTempPath()) ('JobsGit-'+$Action+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+$PID+'.log')

@@ -1317,18 +1317,28 @@ run_worker() {
   show_setup_result
 }
 # 展示用途与影响，未确认或无交互输入时不执行真实业务。
+jobs_intro_text() {
+  if [[ -t 1 ]] && jobs_prompt_color_ready; then
+    printf '\033[0;32m%s\033[0m\n' "$1"
+  else
+    print -r -- "$1"
+  fi
+}
+
 show_script_intro_and_wait() {
-  print -r -- '==================== 个人 SSH 密钥 ===================='
-  print -r -- '用途：fzf 选择算法，输入绑定邮箱后自动生成/复用、配置、加载及验证。'
-  print -r -- '影响：写入当前用户 .ssh；密钥不覆盖，修改 SSH 配置前备份。'
-  print -r -- '仅在未占用时新建 .ssh/README.md 用途说明；已有同名文件、链接或目录均保留。'
-  print -r -- 'GitHub 严格认证通过后，以实际账号添加 Sourcetree 相对链接；原密钥不改名，冲突文件保留。'
-  print -r -- '新密钥使用空口令；远端自动登记须 gh 已授权且邮箱匹配。'
-  print -r -- '取消：确认前 Ctrl+C，算法菜单选择取消或按 Esc。'
+  jobs_intro_text '==================== 个人 SSH 密钥 ===================='
+  jobs_intro_text '用途：fzf 选择算法，输入绑定邮箱后自动生成/复用、配置、加载及验证。'
+  jobs_intro_text '影响：写入当前用户 .ssh；密钥不覆盖，修改 SSH 配置前备份。'
+  jobs_intro_text '仅在未占用时新建 .ssh/README.md 用途说明；已有同名文件、链接或目录均保留。'
+  jobs_intro_text 'GitHub 严格认证通过后，以实际账号添加 Sourcetree 相对链接；原密钥不改名，冲突文件保留。'
+  jobs_intro_text '新密钥使用空口令；远端自动登记须 gh 已授权且邮箱匹配。'
+  jobs_intro_text '取消：确认前 Ctrl+C，算法菜单选择取消或按 Esc。'
   [[ -t 0 && -t 1 ]] || { print -u2 -r -- '✖ 请在可交互终端运行。'; return 1; }
-  local answer=""
-  IFS= read -r "answer?$(jobs_prompt_render '按回车继续；输入任意字符后回车取消：')" || return 1
-  [[ -z "$answer" ]]
+  local jobs_intro_reply
+  while true; do
+    IFS= read -r "jobs_intro_reply?$(jobs_prompt_render '直接按回车继续，Ctrl+C 取消：')" || return 1
+    [[ -z "$jobs_intro_reply" ]] && break
+  done
 }
 # 验证 fzf 的实际可执行文件和必需选项，不退回数字输入。
 find_fzf() {

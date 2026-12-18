@@ -879,13 +879,10 @@ typeset -gA CHILD_GIT_DIRS CHILD_MODES NEED_GITLINK NEED_ABSORB
 
 # 渲染自述的红色标题与蓝色正文，非彩色终端保留纯文本。
 intro_line() {
-  local role="$1" message="$2" color="0;34"
-  [[ "$role" == title ]] && color="1;31"
-  if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" &&
-        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
-    printf '\033[%sm%s\033[0m\n' "$color" "$message"
+  if [[ -t 1 ]] && jobs_prompt_color_ready; then
+    printf '\033[0;32m%s\033[0m\n' "$2"
   else
-    print -r -- "$message"
+    print -r -- "$2"
   fi
 }
 # 在任何实际操作前展示固定说明，help / dry-run 可作为非交互只读入口。
@@ -899,7 +896,7 @@ show_script_intro_and_wait() {
   intro_line body '1、只扫描目标父仓第一层真实子 Git，补齐配置、gitlink、本地登记和 Git 元数据归集。'
   intro_line body '2、保留已有 URL 与分支；新增 URL 仅在各线路同站同命名空间且仓库同名时使用相对地址。'
   intro_line body '   映射不明时保留明确原地址；保留源码和指针，不联网、不提交、不推送。'
-  jobs_prompt_output intro_line body '3、先预检并展示计划；回车跳过，输入任意字符后回车执行完整关联。'
+  intro_line body '3、先预检并展示计划；回车跳过，输入任意字符后回车执行完整关联。'
   intro_line body '4、执行前在父仓实际 Git 目录内备份关联配置和索引；失败停止并显示阶段和恢复位置。'
   intro_line body "日志：${LOG_FILE}；--dry-run / DRY_RUN=1 只预览，Ctrl+C 取消。"
   for argument in "$@"; do
@@ -912,7 +909,11 @@ show_script_intro_and_wait() {
   [[ "$DRY_RUN" == 0 || "$DRY_RUN" == 1 ]] || { print -u2 -- 'DRY_RUN 只能为 0 或 1。'; exit 1; }
   [[ "$DRY_RUN" == 1 ]] && return 0
   [[ -t 0 ]] || { print -u2 -- '没有可交互输入，请在终端运行，或使用 --dry-run。'; exit 1; }
-  IFS= read -r "answer?$(jobs_prompt_render '已了解影响范围，按回车查看计划；Ctrl+C 取消：')" || exit 1
+  local jobs_intro_reply
+  while true; do
+    IFS= read -r "jobs_intro_reply?$(jobs_prompt_render '直接按回车继续，Ctrl+C 取消：')" || exit 1
+    [[ -z "$jobs_intro_reply" ]] && break
+  done
 }
 # 统一输出到终端和日志，不把用户路径当作转义序列执行。
 log() {

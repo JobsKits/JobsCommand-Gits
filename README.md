@@ -42,6 +42,8 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
+交互终端的首屏自述使用绿色，直接按回车继续。输入文字或空格后会重新提示，按 `Ctrl+C` 或结束输入可取消。业务选项和危险操作另行确认。无颜色终端使用纯文本。
+
 本仓收纳 [**Git**](https://git-scm.com/) 操作脚本。三个子模块入口分别负责下载更新、按磁盘修复关联、增量补齐关联；运行前先按下面的流程选择。
 
 两个平台分别进入 [`./Gits@MacOS/`](./Gits@MacOS/README.md) 和 [`./Gits@WindowsOS/`](./Gits@WindowsOS/README.md)。以下既有 zsh 流程和环境变量说明适用于 MacOS；Windows 使用同功能的 CMD / PowerShell 入口，参数及平台差异见[双端对应](#dual-platform)。

@@ -85,7 +85,7 @@ gh auth login --hostname github.com --web
 zsh './【MacOS】🎬上传GitHub视频附件.command'
 ```
 
-1、阅读终端里的内置自述。直接按回车继续，输入其它字符后回车会退出；按 `Ctrl+C` 取消。
+1、阅读终端里的绿色自述。直接按回车继续，非空输入会重新提示；按 `Ctrl+C` 取消。
 
 2、输入目标仓库首页地址或 `owner/repo`。
 

@@ -34,7 +34,7 @@ powershell.exe -NoLogo -NoProfile -File '.\【WindowsOS】⚙️双击为私人�
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、执行流程 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-- 首先显示内置自述，回车继续，其它输入取消；没有可交互终端时停止。随后使用 fzf：方向键或 Tab 选择，回车确认，列表提供“取消本轮”，Esc / Ctrl+C 也可取消；空选和选择器失败均不生成密钥。默认高亮“ED25519（推荐）”，可选择 RSA 4096。根菜单还可打开 GitHub 公钥网页、[GitHub Token 网页](https://github.com/settings/tokens)或本机密钥文件夹，操作后回到算法选择；仅显式打开文件夹时可创建尚不存在的 `.ssh`，重解析点仍停止。
+- 首先显示绿色自述，直接回车继续，非空输入会重新提示；没有可交互终端时停止。随后使用 fzf：方向键或 Tab 选择，回车确认，列表提供“取消本轮”，Esc / Ctrl+C 也可取消；空选和选择器失败均不生成密钥。默认高亮“ED25519（推荐）”，可选择 RSA 4096。根菜单还可打开 GitHub 公钥网页、[GitHub Token 网页](https://github.com/settings/tokens)或本机密钥文件夹，操作后回到算法选择；仅显式打开文件夹时可创建尚不存在的 `.ssh`，重解析点仍停止。
 - 算法建议：ED25519 是现代算法，密钥更短、签名通常更快，适合新环境；RSA 4096 用于不支持 ED25519 的旧系统。[GitHub 官方密钥生成说明](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent)默认使用 ED25519，并给出旧系统采用 RSA 4096 的方式。
 - 邮箱只收集一次；提示中的默认值固定为 `295060456@qq.com`，直接回车复用，也可输入其它邮箱替换，不会被全局 Git 邮箱覆盖。输入结束或邮箱无效立即停止。算法与邮箱确定后直接执行，不再询问保存路径、口令或重复生成确认。终端逐项显示结果、错误与待完成项。
 - 在当前用户 `.ssh` 中寻找同算法、同邮箱且能非交互验证私钥与公钥一致的个人密钥，符合才复用。新建默认命名为 `id_ed25519_personal` 或 `id_rsa_personal`；已有文件不匹配时追加邮箱摘要及必要序号，绝不覆盖。新私钥使用空口令，并限制为当前 Windows 用户访问。

@@ -879,13 +879,10 @@ typeset -gA NEED_ABSORB NEED_WORKTREE RENAMED_FROM
 
 # 红色标题与蓝色正文仅用于可彩色终端，自述不读取外部文件。
 intro_line() {
-  local role="$1" message="$2" color="0;34"
-  [[ "$role" == title ]] && color="1;31"
-  if [[ -t 1 && -n "${TERM:-}" && "${TERM:-}" != dumb && -z "${NO_COLOR+x}" &&
-        "${PLAIN_OUTPUT:-0}" != 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]]; then
-    printf '\033[%sm%s\033[0m\n' "$color" "$message"
+  if [[ -t 1 ]] && jobs_prompt_color_ready; then
+    printf '\033[0;32m%s\033[0m\n' "$2"
   else
-    print -r -- "$message"
+    print -r -- "$2"
   fi
 }
 # 先显示固定自述，再允许终端确认；预览入口不进入写入流程。
@@ -912,7 +909,11 @@ show_script_intro_and_wait() {
   [[ "$DRY_RUN" == 0 || "$DRY_RUN" == 1 ]] || { print -u2 -- 'DRY_RUN 只能为 0 或 1。'; exit 1; }
   [[ "$DRY_RUN" == 1 ]] && return 0
   [[ -t 0 ]] || { print -u2 -- '没有可交互输入，请在终端运行，或使用 --dry-run。'; exit 1; }
-  IFS= read -r "answer?$(jobs_prompt_render '已了解影响范围，按回车查看计划；Ctrl+C 取消：')" || exit 1
+  local jobs_intro_reply
+  while true; do
+    IFS= read -r "jobs_intro_reply?$(jobs_prompt_render '直接按回车继续，Ctrl+C 取消：')" || exit 1
+    [[ -z "$jobs_intro_reply" ]] && break
+  done
 }
 # 日志使用原始字符串，避免路径中的反斜线被解释。
 log() {
