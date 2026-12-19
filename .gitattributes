@@ -46,13 +46,9 @@
 "/Gits@WindowsOS/【WindowsOS】🧹清理Git子仓运行态记录.ps1/README.md" filter=jobs-markdown-toc
 "/Gits@WindowsOS/【WindowsOS】⚙️双击生成Github远程仓库URL.ps1/README.md" filter=jobs-markdown-toc
 "/Gits@WindowsOS/【WindowsOS】🌐双击配置Git动态代理.ps1/Scripts/README.md" filter=jobs-markdown-toc
-"/Gits@WindowsOS/Tests/README.md" filter=jobs-markdown-toc
-"/项目相关报告/脚本统一审查.md" filter=jobs-markdown-toc
 "/Gits@WindowsOS/【WindowsOS】🌐双击配置Git动态代理.ps1/Scripts/Configure.ps1/README.md" filter=jobs-markdown-toc
 "/Gits@WindowsOS/【WindowsOS】🌐双击配置Git动态代理.ps1/Scripts/Policy.ps1/README.md" filter=jobs-markdown-toc
 "/Gits@WindowsOS/MarkdownLines.ps1/README.md" filter=jobs-markdown-toc
-"/Gits@WindowsOS/Tests/GitProxyConfigurator.Tests.ps1/README.md" filter=jobs-markdown-toc
-"/Gits@WindowsOS/Tests/Regression.ps1/README.md" filter=jobs-markdown-toc
 "/Gits@MacOS/【MacOS】⏬下载配置当前Git子模块（可向下同步递归）.command/tests/test_dirty_confirmation.py/README.md" filter=jobs-markdown-toc
 "/Gits@MacOS/【MacOS】⏬下载配置当前Git子模块（可向下同步递归）.command/tests/test_download_audit.py/README.md" filter=jobs-markdown-toc
 "/Gits@MacOS/【MacOS】⏬下载配置当前Git子模块（可向下同步递归）.command/tests/test_download_resume.py/README.md" filter=jobs-markdown-toc
@@ -69,4 +65,5 @@
 "/Gits@MacOS/【MacOS】🧾更新gitmodules.command/tests/test_association.py/README.md" filter=jobs-markdown-toc
 "/Gits@MacOS/【MacOS】🧾更新gitmodules.command/tests/test_url_writers.py/README.md" filter=jobs-markdown-toc
 "/Gits@WindowsOS/【WindowsOS】🔄替换GitHub Release附件.ps1/README.md" filter=jobs-markdown-toc
+"/Gits@MacOS/\343\200\220MacOS\343\200\221\360\237\224\204\346\233\277\346\215\242GitHub Release\351\231\204\344\273\266.command/README.md" filter=jobs-markdown-toc
 # jobs-markdown-toc:end

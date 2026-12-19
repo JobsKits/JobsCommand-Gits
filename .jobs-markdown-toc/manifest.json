@@ -47,13 +47,9 @@
     "Gits@WindowsOS/【WindowsOS】🧹清理Git子仓运行态记录.ps1/README.md",
     "Gits@WindowsOS/【WindowsOS】⚙️双击生成Github远程仓库URL.ps1/README.md",
     "Gits@WindowsOS/【WindowsOS】🌐双击配置Git动态代理.ps1/Scripts/README.md",
-    "Gits@WindowsOS/Tests/README.md",
-    "项目相关报告/脚本统一审查.md",
     "Gits@WindowsOS/【WindowsOS】🌐双击配置Git动态代理.ps1/Scripts/Configure.ps1/README.md",
     "Gits@WindowsOS/【WindowsOS】🌐双击配置Git动态代理.ps1/Scripts/Policy.ps1/README.md",
     "Gits@WindowsOS/MarkdownLines.ps1/README.md",
-    "Gits@WindowsOS/Tests/GitProxyConfigurator.Tests.ps1/README.md",
-    "Gits@WindowsOS/Tests/Regression.ps1/README.md",
     "Gits@MacOS/【MacOS】⏬下载配置当前Git子模块（可向下同步递归）.command/tests/test_dirty_confirmation.py/README.md",
     "Gits@MacOS/【MacOS】⏬下载配置当前Git子模块（可向下同步递归）.command/tests/test_download_audit.py/README.md",
     "Gits@MacOS/【MacOS】⏬下载配置当前Git子模块（可向下同步递归）.command/tests/test_download_resume.py/README.md",
@@ -69,6 +65,7 @@
     "Gits@MacOS/【MacOS】🧭更新引用Git父仓=＞子仓.command/tests/test_reference_repair.py/README.md",
     "Gits@MacOS/【MacOS】🧾更新gitmodules.command/tests/test_association.py/README.md",
     "Gits@MacOS/【MacOS】🧾更新gitmodules.command/tests/test_url_writers.py/README.md",
-    "Gits@WindowsOS/【WindowsOS】🔄替换GitHub Release附件.ps1/README.md"
+    "Gits@WindowsOS/【WindowsOS】🔄替换GitHub Release附件.ps1/README.md",
+    "Gits@MacOS/【MacOS】🔄替换GitHub Release附件.command/README.md"
   ]
 }
