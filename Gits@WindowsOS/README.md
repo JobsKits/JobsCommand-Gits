@@ -20,7 +20,9 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-本目录按功能平行提供 20 组 `.cmd` + `.ps1` 用户入口。统计依据为功能映射清单与同目录实际入口，时间为 2026-10-23。本仓没有 iOS 模拟器控制动作，因此无需排除此类功能。
+> 当前总行数：40（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+本目录按功能平行提供 18 组 `.cmd` + `.ps1` 用户入口。统计依据为功能映射清单与同目录实际入口，时间为 2026-12-20。本仓没有 iOS 模拟器控制动作，因此无需排除此类功能。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行环境 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -38,16 +40,14 @@ CMD 入口先关闭继承的延迟展开，保留路径和参数中的 `!`；Pow
 | [【WindowsOS】♻️双击恢复误删本地Git已储藏的资料](<./【WindowsOS】♻️双击恢复误删本地Git已储藏的资料.ps1/README.md>) | 检查悬空 commit/tree/blob，按选择恢复为独立分支或二进制文件。 |
 | [【WindowsOS】♻️批量Git提交（不含推送）](<./【WindowsOS】♻️批量Git提交（不含推送）.ps1/README.md>) | 扫描指定目录内 Git 工作树，后代先于父仓逐仓提交；不推送。 |
 | [【WindowsOS】♻️检测并转换为子Git](<./【WindowsOS】♻️检测并转换为子Git.ps1/README.md>) | 扫描独立嵌套 Git，逐仓预检、备份、登记并使用 Git 官方命令归集元数据。 |
-| [【WindowsOS】⚙️双击为私人账户生成 SSH 密钥](<./【WindowsOS】⚙️双击为私人账户生成 SSH 密钥.ps1/README.md>) | 终端 fzf 选算法、一次邮箱输入（默认 `295060456@qq.com`，可替换）；生成或复用密钥、备份并配置实际 IdentityFile、加载 agent、登记或提示待完成并验证 GitHub。 |
+| [【WindowsOS】⚙️双击为私人账户生成 SSH 密钥](<./【WindowsOS】⚙️双击为私人账户生成 SSH 密钥.ps1/README.md>) | 终端 fzf 选算法、一次邮箱输入（默认 `lg295060456@gmail.com`，可替换）；邮箱备注不一致时可同步并核验原指纹，也可保留旧密钥另建一对。备份并配置实际 IdentityFile、加载 agent、登记或提示待完成并验证 GitHub。 |
 | [【WindowsOS】⚙️双击生成Github远程仓库URL](<./【WindowsOS】⚙️双击生成Github远程仓库URL.ps1/README.md>) | 通过已登录 GitHub CLI 创建 private/public 远端仓库并打开返回 URL。 |
 | [【WindowsOS】⬆️Git添加子模块](<./【WindowsOS】⬆️Git添加子模块.ps1/README.md>) | 备份旧子模块工作树和关联后，按五仓清单重新建立子模块；不自动提交。 |
 | [【WindowsOS】🌐双击配置Git动态代理](<./【WindowsOS】🌐双击配置Git动态代理.ps1/README.md>) | 配置当前用户 Git 动态入口；系统代理可达优先、不可达再直连，支持检查与精确恢复。 |
 | [【WindowsOS】🎬上传GitHub视频附件](<./【WindowsOS】🎬上传GitHub视频附件.ps1/README.md>) | 上传 MP4/MOV/WEBM 到 GitHub 附件并复制 URL；不修改 README、不提交。 |
+| [【WindowsOS】🔄替换GitHub Release附件](<./【WindowsOS】🔄替换GitHub Release附件.ps1/README.md>) | 选择仓库和 Tag，备份并替换指定的 GitHub Release 附件。 |
 | [【WindowsOS】🔍Git依据提交日志关键字查找](<./【WindowsOS】🔍Git依据提交日志关键字查找.ps1/README.md>) | 按字面关键词搜索全部引用的提交说明，选择后展示提交详情。 |
 | [【WindowsOS】🔍Git寻找分支最近的一次原始切点](<./【WindowsOS】🔍Git寻找分支最近的一次原始切点.ps1/README.md>) | 选择两个分支，通过 fork-point 或 merge-base 计算最近共同祖先。 |
-| [【WindowsOS】🚪双击打开Github.Flutter](<./【WindowsOS】🚪双击打开Github.Flutter.ps1/README.md>) | 使用 Windows 默认浏览器打开 Flutter 官方源码仓库。 |
-| [【WindowsOS】🚪双击打开Github.JobsOCBaseConfigDemo](<./【WindowsOS】🚪双击打开Github.JobsOCBaseConfigDemo.ps1/README.md>) | 使用 Windows 默认浏览器打开 JobsOCBaseConfigDemo 仓库。 |
-| [【WindowsOS】🚪双击打开Github.JobsOCKit](<./【WindowsOS】🚪双击打开Github.JobsOCKit.ps1/README.md>) | 使用 Windows 默认浏览器打开 JobsOCKit 仓库。 |
 | [【WindowsOS】🧭更新引用Git父仓到子仓](<./【WindowsOS】🧭更新引用Git父仓到子仓.ps1/README.md>) | 依据磁盘现存子仓对齐登记和 gitlink，备份配置与索引，保留源码与远端。 |
 | [【WindowsOS】🧮双击统计MD文件的有效行数](<./【WindowsOS】🧮双击统计MD文件的有效行数.ps1/README.md>) | 安装 pre-commit 有效行数钩子；保留已有钩子，部分暂存文档停止。 |
 | [【WindowsOS】🧹清理Git子仓运行态记录](<./【WindowsOS】🧹清理Git子仓运行态记录.ps1/README.md>) | 为登记子仓补运行态忽略规则，并移除运行态索引记录，保留真实文件。 |
@@ -65,7 +65,7 @@ CMD 入口先关闭继承的延迟展开，保留路径和参数中的 `!`；Pow
 
 ## <span id="jobs-toc-heading-5" data-jobs-toc="v2">四、验证与日志 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-公共入口日志在系统临时目录；动态代理的审计与精确快照在当前用户 LocalAppData 的 JobsGitNetworkStrategy。当前完成 PowerShell Parser、BOM、文件名、Shell 静态检查及隔离 Git 回归，未操作真实项目索引、认证配置、远端提交或代理安装。Windows 双击与 GUI/服务实机仍待验。隔离回归入口与范围见 [`./Tests/README.md`](./Tests/README.md)。
+公共入口日志在系统临时目录；动态代理的审计与精确快照在当前用户 LocalAppData 的 JobsGitNetworkStrategy。当前完成 PowerShell Parser、BOM、文件名、Shell 静态检查及隔离 Git 回归，未操作真实项目索引、认证配置、远端提交或代理安装。Windows 双击与 GUI/服务实机仍待验。
 
 
 

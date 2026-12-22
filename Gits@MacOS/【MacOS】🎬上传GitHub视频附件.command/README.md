@@ -27,11 +27,15 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-接收 [**GitHub**](https://github.com) 仓库地址和一个本地视频文件，通过 [**gh**](https://formulae.brew.sh/formula/gh) 尝试上传视频附件。上传成功后输出 `https://github.com/user-attachments/assets/…` URL，并复制到剪贴板，供手动插入目标 `README.md`。
+> 当前总行数：93（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-**当前上传接口尚未实测。** 脚本直接请求 `https://uploads.github.com/user-attachments/assets`；本说明描述现有实现，不保证该端点接受当前请求或返回预期的 `.url` 字段。真实上传、附件访问和 README 播放效果需要在目标仓库验证。
+接收 [**GitHub**](https://github.com) 仓库地址和一个本地视频文件，通过 [**gh**](https://formulae.brew.sh/formula/gh) 尝试上传视频附件。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、用途与能力边界 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
+上传成功后输出 `https://github.com/user-attachments/assets/…` URL，并复制到剪贴板，供手动插入目标 `README.md`。
+
+**当前上传接口尚未实测。** 脚本直接请求 `https://uploads.github.com/user-attachments/assets`；本说明描述现有实现，不保证该端点接受当前请求或返回预期的 `.url` 字段。真实上传、附件访问和 README 播放效果需要在目标仓库验证。
 
 适合为项目 README 准备演示视频附件链接。每次运行只处理一个本地文件。
 

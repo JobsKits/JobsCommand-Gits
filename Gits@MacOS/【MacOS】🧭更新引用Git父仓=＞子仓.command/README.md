@@ -25,7 +25,12 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
+> 当前总行数：90（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 - 这个脚本用于修复父 [**GitHub**](https://github.com) / Git 仓库管理多个子 Git 时，目录改名后引发的子模块元数据错位问题。
+
+## 一、<span id="quick-flow">快速流程</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
 - 脚本以第一层现存子 Git，以及 `.gitmodules` 已登记且路径安全的现存嵌套子 Git 为基准，对齐 `.gitmodules`、父仓库 gitlink、本地 `.git/config` 和子目录 `.git` 指针。
 - 脚本会自动定位目标父 Git 仓库：优先处理脚本所在目录上一层的 Git 仓库；如果脚本直接放在 Git 根目录，则处理当前目录。
 - 在当前“一脚本一目录”结构中，目标父仓库就是：
@@ -33,8 +38,6 @@
   ```shell
   ..
   ```
-
-## 一、<span id="quick-flow">快速流程</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 - 1、阅读自述并确认目标父仓；此包内入口定位上层 `JobsCommand@Gits`，放在父仓根目录时处理该根目录。
 
@@ -166,11 +169,7 @@ flowchart TD
 - 这个脚本会改 Git 元数据，不是纯查看脚本。
 - 脚本判断标准是“当前磁盘目录优先”。如果你当前目录名本身还没整理好，请先改目录，再运行脚本。
 - 脚本不会执行 `git commit`、`git push`，也不会删除当前子 Git 目录。
-- 隔离回归覆盖根目录与脚本包定位、目录改名、空格路径、嵌套登记与 section 异名保留、未登记同级仓排除、符号链接 / 跨仓路径阻断、本地提交与索引保留、缺失登记清理、元数据冲突、链接工作树、预览和迁移失败。在本脚本包目录执行：
-
-  ```shell
-  python3 './tests/test_reference_repair.py/test_reference_repair.py'
-  ```
+- 隔离回归覆盖根目录与脚本包定位、目录改名、空格路径、嵌套登记与 section 异名保留、未登记同级仓排除、符号链接 / 跨仓路径阻断、本地提交与索引保留、缺失登记清理、元数据冲突、链接工作树、预览和迁移失败。在本脚本包目录执行。
 
 ## <span id="jobs-toc-heading-10" data-jobs-toc="v2">九、常见问题 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 

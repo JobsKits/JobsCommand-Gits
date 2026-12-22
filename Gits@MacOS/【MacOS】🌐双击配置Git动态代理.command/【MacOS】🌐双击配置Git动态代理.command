@@ -507,6 +507,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -923,7 +925,7 @@ show_script_intro_and_wait() {
         read -r "?$(jobs_prompt_render "按回车确认精确恢复；Ctrl+C 取消：")" answer || return 2
         [[ -z "$answer" ]] || return 2
     else
-        jobs_prompt_output print -r -- '菜单：直接回车安装；输入 C 检查；输入 R 恢复；其它输入取消。'
+        jobs_prompt_output --question print -r -- '菜单：直接回车安装；输入 C 检查；输入 R 恢复；其它输入取消。'
         read -r "?$(jobs_prompt_render '请选择：')" answer || return 2
         case "${answer:l}" in
             '') MODE=install ;;

@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：11（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 MarkdownLines.ps1 | JobsCommand@Gits；Git pre-commit 工作脚本：只改完整暂存的含统计标记 Markdown。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、用途与调用 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
@@ -29,6 +31,6 @@ MarkdownLines.ps1 | JobsCommand@Gits；Git pre-commit 工作脚本：只改完�
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、验证与边界 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-语法、相对寻址及隔离行为验证结果见[脚本统一审查](<../../项目相关报告/脚本统一审查.md>)。本包不宣称真实安装、网络下载、服务或系统菜单已验收；失败与取消不得继续下游业务。
+语法、相对寻址及隔离行为验证结果见[脚本统一审查](<../../.项目相关报告/脚本统一审查.md>)。本包不宣称真实安装、网络下载、服务或系统菜单已验收；失败与取消不得继续下游业务。
 
 <a id="🔚" href="#前言" style="font-size:17px; color:green; font-weight:bold;">我是有底线的➤点我回到首页</a>

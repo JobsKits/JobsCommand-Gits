@@ -20,6 +20,8 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
+> 当前总行数：24（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 配置当前用户 Git 动态入口；系统代理可达优先、不可达再直连，支持检查与精确恢复。
 
 对应 [MacOS 原入口](<../../Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/README.md>)。Windows 使用 [**PowerShell**](https://learn.microsoft.com/powershell/) 5.1+ 与 [**Git for Windows**](https://gitforwindows.org/)，不依赖 Homebrew、zsh、AppleScript 或 iOS 模拟器。

@@ -1,6 +1,6 @@
 ﻿# 【WindowsOS】⚙️双击为私人账户生成 SSH 密钥.ps1 | JobsCommand@Gits
 # Created by Jobs on 2026年10月23日，星期五.
-# 黑窗 CLI：fzf 选择算法，一次邮箱输入后生成或复用个人密钥并配置 SSH。
+# 黑窗 CLI：选择算法与邮箱。已有个人密钥备注不一致时，可同步更新或保留原件另建。
 [CmdletBinding()]
 param([string]$Repository,[switch]$DryRun,[switch]$DirectOnly)
 # BEGIN JOBS_TERMINAL_STYLE_V1 - session-only colors; no profile or registry changes.

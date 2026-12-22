@@ -20,17 +20,20 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-- 采用 Shell 脚本的原因：Shell 来自 [**macOS**](https://www.apple.com/macos/) 原生系统底层，虽然写法相对繁琐冗杂，但执行效率高，并且不需要额外介入 [**Ruby**](https://www.ruby-lang.org)、[**Python**](https://www.python.org) 等第三方运行环境，因此具备更好的移植性。
-- 本自述文件对应脚本：`【MacOS】⚙️双击为私人账户生成 SSH 密钥.command`。
-- 脚本位置：本目录中的同名 `.command`，从当前 README 所在目录运行。
+> 当前总行数：52（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 - 脚本定位：生成个人 SSH 密钥，加载 ssh-agent、复制公钥并打开 GitHub 配置页面。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、功能覆盖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
+- 采用 Shell 脚本的原因：Shell 来自 [**macOS**](https://www.apple.com/macos/) 原生系统底层，虽然写法相对繁琐冗杂，但执行效率高，并且不需要额外介入 [**Ruby**](https://www.ruby-lang.org)、[**Python**](https://www.python.org) 等第三方运行环境，因此具备更好的移植性。
+- 本自述文件对应脚本：`【MacOS】⚙️双击为私人账户生成 SSH 密钥.command`。
+- 脚本位置：本目录中的同名 `.command`，从当前 README 所在目录运行。
+
 | 范围 | 当前能力 |
 | --- | --- |
 | 目标 | 生成个人 SSH 密钥，加载 ssh-agent、复制公钥并打开 GitHub 配置页面。 |
-| 能力 | fzf 选择 ED25519 / RSA 4096；邮箱默认 `295060456@qq.com`，可输入替换；自动生成或复用个人密钥、配置实际 IdentityFile、加载 agent、复制公钥并验证 GitHub。 |
+| 能力 | fzf 选择 ED25519 / RSA 4096；邮箱默认 `lg295060456@gmail.com`，可输入替换；可复用、同步邮箱备注或另存新密钥，配置实际 IdentityFile、加载 agent、复制公钥并验证 GitHub。 |
 | 目录说明 | 生成或复用密钥后，在当前用户 `.ssh/README.md` 未被占用时新建中文用途说明；已有任何同名文件、有效 / 悬空链接或目录均保留，不覆盖、不追加、不更新。 |
 | Sourcetree 识别 | 严格 SSH 认证通过后，以实际认证用户名建立同目录 `<用户名>-GitHub` 与 `.pub` 相对符号链接；原始 `id_..._personal` 文件不改名，冲突不覆盖。 |
 | 说明入口 | [同名主脚本](<./【MacOS】⚙️双击为私人账户生成 SSH 密钥.command>) |
@@ -52,9 +55,14 @@ chmod +x './【MacOS】⚙️双击为私人账户生成 SSH 密钥.command'
 
 > **目的：** 生成个人 SSH 密钥，加载 ssh-agent、复制公钥并打开 GitHub 配置页面。
 
-- 使用 [**fzf**](https://github.com/junegunn/fzf) 选择 ED25519（默认高亮）或 RSA 4096；方向键或 Tab 移动、回车确认，取消行 / Esc / 空选 / 选择器失败均不生成密钥。菜单还可打开 GitHub 公钥网页、本机密钥文件夹或 [Token 网页](https://github.com/settings/tokens)，操作后返回算法选择。
+- 使用 [**fzf**](https://github.com/junegunn/fzf) 选择 ED25519（默认高亮）或 RSA 4096；方向键或 Tab 移动、回车确认，Esc / Ctrl+C / 空选 / 选择器失败均不生成密钥。菜单还可打开 GitHub 公钥网页、本机密钥文件夹或 [Token 网页](https://github.com/settings/tokens)，操作后返回算法选择。
 - 算法区别：ED25519 密钥更短、签名通常更快，推荐现代环境使用；RSA 4096 主要兼容不支持 ED25519 的旧系统，位数更大不等于安全性一定更高。[GitHub 官方算法说明](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent)。
-- 邮箱是唯一必需文字输入；默认 `295060456@qq.com`，可回车使用或输入替换，也可按 `←` 返回算法选择。算法和邮箱确定后直接执行，不再重复确认。
+- 邮箱是唯一必需文字输入；默认 `lg295060456@gmail.com`，可回车使用或输入替换，也可按 `←` 返回算法选择。算法页可按 `←` 返回自述。未发现冲突时继续生成或复用。
+- 若同算法密钥的公钥备注、私钥内嵌备注或 `ssh-agent` 中同一指纹的备注与输入不同，先显示文件名、指纹、各处备注与目标邮箱。用 `↑` / `↓` 或 Tab 选择，回车确认。默认高亮“同步更新邮箱”。按 `←` 或选“返回上一层”重新输入邮箱，按 Esc 或 Ctrl+C 退出选择。
+- **同步更新邮箱**只处理所选密钥。先在受限临时目录更新需要修改的文件，校验公私钥配对及 SHA256 指纹后写回。只差 `ssh-agent` 备注时只重新加载该身份。可用 agent 更新或核验失败会尝试恢复原文件并停止。无法连接 agent 时尝试启动当前会话的 agent，仍不可用时会提示。
+- **重新生成密钥（保留原密钥）**另存新密钥对，原文件保持不变。后续配置使用新文件，新公钥需要在目标账户登记。同步备注不会修改 Git 提交邮箱或 GitHub 账户邮箱。
+- 只检查 `id_ed25519_personal`、`id_rsa_personal` 及工具产生的摘要、序号后缀。按实际算法和位数匹配，优先复用邮箱一致的密钥。无法验证的密钥对不会自动改写。
+- 非交互 `--worker` 遇到邮箱冲突会停止，请双击脚本选择处理方式。
 - 新密钥使用空口令，默认文件名为 `id_ed25519_personal` / `id_rsa_personal`；同算法、同邮箱且公私钥验证匹配时复用，文件已占用则追加邮箱摘要及序号，不覆盖已有密钥。优先复用当前 ssh-agent，无法连接时启动当前会话 agent，再加载本次私钥，不向 Shell 配置反复追加启动行。
 - 在配置 SSH 前尝试新建密钥目录 `README.md`，说明 `config`、个人私钥、`.pub` 公钥与 `known_hosts` 的用途、公私钥区别、安全保管及登记后的测试步骤；同时标明本轮实际文件名，解释 RSA 4096 与冲突后缀命名。正文内嵌于脚本，不依赖工程中的 README，也不读取私钥正文或写入 Token / 密码。使用独占创建保护并发，任意同名项先到先保留；说明写入失败仅警告，继续原有 SSH 配置流程，单独测试连接不会创建说明。
 - 复制 `.pub` 公钥。[**GitHub CLI**](https://cli.github.com/) 已登录，输入邮箱属于该账号已验证邮箱且有公钥权限时自动登记，已登记的不重复上传；否则明确显示待完成并打开 GitHub 官方公钥页面。邮箱不是 GitHub 授权凭据，认证失效时仍需在官方页面处理。
@@ -66,11 +74,11 @@ chmod +x './【MacOS】⚙️双击为私人账户生成 SSH 密钥.command'
 
 ## <span id="jobs-toc-heading-5" data-jobs-toc="v2">四、环境与依赖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-需要 MacOS 原生 zsh、OpenSSH、ssh-agent、ssh-add、curl、plutil、pbcopy、open 与可用 fzf；不依赖 readlink / realpath。默认邮箱按用户指定提供，gh 可提供自动登记。fzf 缺失或损坏时停止，提示 `brew install fzf` / `brew reinstall fzf`，不会自动安装、升级或回退数字输入。网络用于官方主机公钥、GitHub 登记与 SSH 认证。每次 gh 调用默认限时 20 秒，可通过 `JOBS_SSH_GH_TIMEOUT_SECONDS` 设置 1～999 秒；超时停止该调用并显示待完成，不阻塞终端。
+需要 MacOS 原生 zsh、Perl、OpenSSH、ssh-agent、ssh-add、curl、plutil、pbcopy、open 与可用 fzf；不依赖 readlink / realpath。默认邮箱按用户指定提供，gh 可提供自动登记。fzf 缺失或损坏时停止，提示 `brew install fzf` / `brew reinstall fzf`，不会自动安装、升级或回退数字输入。网络用于官方主机公钥、GitHub 登记与 SSH 认证。每次 gh 调用默认限时 20 秒，可通过 `JOBS_SSH_GH_TIMEOUT_SECONDS` 设置 1～999 秒；超时停止该调用并显示待完成，不阻塞终端。
 
 ## <span id="jobs-toc-heading-6" data-jobs-toc="v2">五、副作用、限制与日志 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-- 终端先显示用途、作用范围和空口令说明，直接回车继续，非空输入会重新提示；没有 TTY 或输入结束时停止。只确认一次，算法和邮箱收集成功后自动执行全部步骤。
+- 终端先显示用途、作用范围和空口令说明，直接回车继续，非空输入会重新提示；没有 TTY 或输入结束时停止。算法和邮箱收集成功后，仅在发现备注冲突时增加一次选择。
 - [**Sourcetree**](https://www.sourcetreeapp.com/) 使用本机 OpenSSH 配置。账户页警告图标不单独作为认证结果；以本次私钥的真实认证输出为准，不复制或覆盖其它私钥来消除图标。脚本不自动改未公开稳定的 Sourcetree GUI 设置。
 - 会写入 SSH 配置、密钥和必要的 known_hosts，仅在未占用时新建 `.ssh/README.md`，认证通过后建立本次密钥的 Sourcetree 相对链接，改写剪贴板；在绑定邮箱与 gh 已授权身份匹配时自动登记公钥。不改全局 Git 配置或仓库远端地址，不修改其它账户私钥；空口令密钥须自行妥善保护。
 - 日志为系统临时目录中的 `【MacOS】⚙️双击为私人账户生成 SSH 密钥.log`，以脚本结束时打印的实际位置为准。脚本未保证业务命令全部 stdout / stderr 都写入日志。

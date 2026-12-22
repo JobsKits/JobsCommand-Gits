@@ -20,6 +20,8 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
+> 当前总行数：27（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 增量登记现有直属独立子仓，保留已有 URL/branch/扩展字段和 gitlink。
 
 对应 [MacOS 原入口](<../../Gits@MacOS/【MacOS】🧾更新gitmodules.command/README.md>)。Windows 使用 [**PowerShell**](https://learn.microsoft.com/powershell/) 5.1+ 与 [**Git for Windows**](https://gitforwindows.org/)，不依赖 Homebrew、zsh、AppleScript 或 iOS 模拟器。

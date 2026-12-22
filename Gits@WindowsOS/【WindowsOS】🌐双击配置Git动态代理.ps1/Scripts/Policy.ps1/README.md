@@ -18,6 +18,8 @@
 
 ## 🔥 <span id="前言">前言</span>
 
+> 当前总行数：10（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 由原生 Git Shim 调用的私有策略实施资源，保留参数和机器输出协议。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、源码与运行态 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->

@@ -22,11 +22,15 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-双击同目录的 `【MacOS】🌐双击配置Git动态代理.command`，先阅读脚本内置自述，再按回车配置当前用户的终端与已安装的 [**Sourcetree**](https://www.sourcetreeapp.com/)。普通 HTTP / HTTPS Git 命令默认优先使用当前系统中可达的代理；代理未启用或不可达时，再短时探测直连，不绑定某个 VPN 软件或固定端口。
+> 当前总行数：66（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
-主脚本内嵌运行态代码，复制这一个 `.command` 文件即可运行，不依赖 `JobsMacEnv`、相邻仓库或在线下载。此 README 是运行前说明；脚本头部注释负责源码自述，运行时内置自述直接写在脚本内，三层说明相互配合，脚本不会读取 README 代替内置自述。
+双击同目录的 `【MacOS】🌐双击配置Git动态代理.command`，先阅读脚本内置自述，再按回车配置当前用户的终端与已安装的 [**Sourcetree**](https://www.sourcetreeapp.com/)。
 
 ## 一、<span id="result">配置结果速览</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+普通 HTTP / HTTPS Git 命令默认优先使用当前系统中可达的代理；代理未启用或不可达时，再短时探测直连，不绑定某个 VPN 软件或固定端口。
+
+主脚本内嵌运行态代码，复制这一个 `.command` 文件即可运行，不依赖 `JobsMacEnv`、相邻仓库或在线下载。此 README 是运行前说明；脚本头部注释负责源码自述，运行时内置自述直接写在脚本内，三层说明相互配合，脚本不会读取 README 代替内置自述。
 
 | 项目 | 实际范围 |
 | --- | --- |
@@ -116,11 +120,9 @@ Git 动态选路审计另存于当前用户 `Library/Logs/JobsGitNetworkStrategy
 | --- | --- |
 | `./【MacOS】🌐双击配置Git动态代理.command` | 双击配置入口，内嵌 Git 动态网络运行态。 |
 | `./README.md` | 使用、作用范围、恢复与验证说明；不是运行时依赖。 |
-| `./tests/【MacOS】run.zsh/【MacOS】run.zsh` | 隔离用户目录中的配置、检查、重复安装与恢复回归。 |
 
 ```zsh
 /bin/zsh -n './【MacOS】🌐双击配置Git动态代理.command'
-/bin/zsh './tests/【MacOS】run.zsh/【MacOS】run.zsh'
 ```
 
 安装器回归使用专属临时用户目录和真实测试文件，Sourcetree 应用检测及偏好读写由夹具替代，不对用户真实偏好或系统代理执行写操作。隔离测试通过说明安装与恢复边界符合断言，不能代替真实公网仓库和已重启 Sourcetree 的连接验证。

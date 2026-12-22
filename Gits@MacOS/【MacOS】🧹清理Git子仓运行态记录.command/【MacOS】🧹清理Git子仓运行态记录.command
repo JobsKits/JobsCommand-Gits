@@ -505,6 +505,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -966,7 +968,7 @@ show_script_intro_and_wait() {
 confirm_yes() {
   echo ""
   warn_echo "$1"
-  jobs_prompt_output note_echo "请输入全大写 YES（区分大小写） 后回车继续；其它输入一律取消。"
+  jobs_prompt_output --question note_echo "请输入全大写 YES（区分大小写） 后回车继续；其它输入一律取消。"
   local input=""
   IFS= read -r "input?$(jobs_prompt_render "➤ ")"
   [[ "$input" == "YES" ]]

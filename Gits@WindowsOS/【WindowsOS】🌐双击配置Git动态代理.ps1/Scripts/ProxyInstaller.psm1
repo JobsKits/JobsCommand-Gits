@@ -433,10 +433,11 @@ function Select-JobsFzfItems {
     foreach ($key in $environment.Keys) { if ([string]$key -match '^(?i:SOURCE_?TREE)') { throw 'Sourcetree 动作进程不能等待菜单；请按已声明的终端入口或明确参数执行。' } }
     $fzf = Ensure-JobsFzf
     $selected = New-Object 'Collections.Generic.HashSet[int]'
-    $query = ''; $position = 1
+    $query = ''; $position = 1 + [int]$Child.IsPresent + 3 * [int]$Multiple.IsPresent
     if ($null -ne $State) {
         if ($State.ContainsKey('Query')) { $query = [string]$State.Query }
         if ($State.ContainsKey('Position')) { $position = [Math]::Max(1, [int]$State.Position) }
+        if ($query) { $position = 1 } elseif ($Child -and $position -eq 1) { $position = 2 }
         if ($State.ContainsKey('Checked')) {
             foreach ($savedIndex in @($State.Checked)) {
                 if ([int]$savedIndex -ge 0 -and [int]$savedIndex -lt $Items.Count) { [void]$selected.Add([int]$savedIndex) }
@@ -445,7 +446,6 @@ function Select-JobsFzfItems {
     }
     while ($true) {
         $rows = New-Object 'Collections.Generic.List[string]'
-        $rows.Add("C`t× 取消本轮")
         if ($Child) { $rows.Add("B`t← 返回上一层") }
         if ($Multiple) {
             $rows.Add("K`t确认已勾选（$($selected.Count) 项）")
@@ -457,7 +457,7 @@ function Select-JobsFzfItems {
             if ($Multiple) { $display = $(if ($selected.Contains($index)) { '[✓] ' } else { '[ ] ' }) + $display }
             $rows.Add("D$index`t$display")
         }
-        $navigation = if ($Child) { '← 返回上一层' } else { '← 取消' }
+        $navigation = if ($Child) { '← 返回上一层' } else { '← 返回自述' }
         $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；回车确认；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
         $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
@@ -469,7 +469,17 @@ function Select-JobsFzfItems {
         if ($null -ne $State) { $State.Query = $query; $State.Checked = @($selected) }
         if ($key -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$') {
             if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
-            return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() }
+            if ($Child) { return [pscustomobject]@{ Action = 'back'; Items = @() } }
+            if ([Console]::IsInputRedirected) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
+            Write-JobsUrlText 'Git 动态入口用途。选择安装、只读检查或精确恢复。Esc / Ctrl+C 取消。' -ForegroundColor Green
+            do {
+                $prompt = '按回车继续，Ctrl+C 取消：'
+                if (Test-JobsEnterChoiceColor) { $prompt = [string][char]27 + '[1;31m' + $prompt + [char]27 + '[0m' }
+                [Console]::Write($prompt)
+                $answer = [Console]::ReadLine()
+                if ($null -eq $answer) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
+            } while ($answer.Length -ne 0)
+            continue
         }
         if ($result.Code -in @(1, 130)) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($result.Code -ne 0) { throw ('fzf 选择失败，退出码：' + $result.Code) }
@@ -478,7 +488,6 @@ function Select-JobsFzfItems {
         $position = $rows.IndexOf($record) + 1
         if ($null -ne $State) { $State.Position = $position }
         $tag = ($record -split "`t", 2)[0]
-        if ($tag -ceq 'C') { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($tag -ceq 'B') { return [pscustomobject]@{ Action = 'back'; Items = @() } }
         if ($Multiple) {
             if ($tag -ceq 'K' -or $key -ceq 'space') {
@@ -497,9 +506,9 @@ function Select-JobsFzfItems {
     }
 }
 
-# 配置、检查和恢复由真实动作表选择，默认取消，不再用空回车执行写操作。
+# 配置、检查和恢复由真实动作表选择，Esc 取消。
 function Select-JobsProxyConfigurationMode {
-    $choice=Select-JobsFzfItems 'Git 动态入口用途（默认取消）' @('安装 / 更新当前用户动态入口','只读检查','精确恢复最新配置') -RequireConfirmation
+    $choice=Select-JobsFzfItems 'Git 动态入口用途' @('安装 / 更新当前用户动态入口','只读检查','精确恢复最新配置') -RequireConfirmation
     if($choice.Action -cne 'selected'){return $null}
     switch([string]$choice.Items[0]){
         '安装 / 更新当前用户动态入口'{return 'Install'}

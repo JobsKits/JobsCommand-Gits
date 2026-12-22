@@ -773,6 +773,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -2242,7 +2244,7 @@ run_original_logic() {
   }
   # 封装 press_enter_to_continue 对应的独立处理逻辑。
   press_enter_to_continue() {
-    jobs_prompt_output note "👉 按 [Enter] 继续..."
+    jobs_prompt_output --question note "👉 按 [Enter] 继续..."
     local _x=""
     read_tty _x ""
   }
@@ -2551,7 +2553,7 @@ EOF
     if [[ "${#rows[@]}" -eq 1 ]]; then
       info "仅发现 1 个嵌套 Git（无需 fzf）："
       gray "${rows[1]//\t/ | }"
-      jobs_prompt_output note "是否继续处理该项？直接回车=继续；输入任意字符=返回上一步"
+      jobs_prompt_output --question note "是否继续处理该项？直接回车=继续；输入任意字符=返回上一步"
       local c=""
       read_tty c ""
       if [[ -n "$c" ]]; then
@@ -2601,7 +2603,7 @@ EOF
     if [[ -n "$st" ]]; then
       warn "父仓库存在未提交变更（建议先提交/暂存），否则回退更麻烦。"
       printf "%s\n" "$st" | sed 's/^/  /' >"$TTY_OUT"
-      jobs_prompt_output note "仍要继续吗？直接回车=继续；输入任意字符=返回起点目录输入"
+      jobs_prompt_output --question note "仍要继续吗？直接回车=继续；输入任意字符=返回起点目录输入"
       local c=""
       read_tty c ""
       [[ -n "$c" ]] && return 1
@@ -2614,8 +2616,8 @@ EOF
     local rel="$1"
     bold "目标：$rel"
     note "二次确认：是否将该嵌套 Git 转换为 submodule？"
-    jobs_prompt_output printf "%b\n" "👉 直接回车：继续" >"$TTY_OUT"
-    jobs_prompt_output printf "%b\n" "👉 输入任意字符后回车：跳过该项" >"$TTY_OUT"
+    jobs_prompt_output --question printf "%b\n" "👉 直接回车：继续" >"$TTY_OUT"
+    jobs_prompt_output --question printf "%b\n" "👉 输入任意字符后回车：跳过该项" >"$TTY_OUT"
     local c=""
     read_tty c ""
     [[ -n "$c" ]] && return 1
@@ -2678,7 +2680,7 @@ EOF
     url="$(child_origin_url "$child_abs")"
     if [[ -z "$url" || "$url" == "-" ]]; then
       warn "未检测到 remote.origin.url：$rel"
-      jobs_prompt_output note "请输入 submodule 的 URL（支持 https/ssh/本地路径），直接回车=跳过该项："
+      jobs_prompt_output --question note "请输入 submodule 的 URL（支持 https/ssh/本地路径），直接回车=跳过该项："
       read_tty url ""
       url="$(trim_path "$url")"
       if [[ -z "$url" ]]; then

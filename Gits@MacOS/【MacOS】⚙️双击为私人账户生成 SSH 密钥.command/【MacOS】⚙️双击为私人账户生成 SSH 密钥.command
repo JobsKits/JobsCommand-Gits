@@ -1,12 +1,14 @@
 #!/bin/zsh
 # shell: zsh
-# 脚本自述：终端管理个人 GitHub SSH 密钥；fzf 选择算法，只需填写绑定邮箱（默认 295060456@qq.com）。
-# 影响范围：创建或复用个人密钥，仅在未占用时新建 .ssh/README.md，备份并更新 SSH 配置，加载 agent，复制公钥；认证通过后添加 Sourcetree 相对链接。
+# 脚本自述：终端管理个人 GitHub SSH 密钥；fzf 选择算法，只需填写绑定邮箱（默认 lg295060456@gmail.com）。
+# 影响范围：创建、复用或按选择同步个人密钥邮箱，仅在未占用时新建 .ssh/README.md，备份并更新 SSH 配置，加载 agent，复制公钥；认证通过后添加 Sourcetree 相对链接。
 # 远端：仅在 gh 已授权且绑定邮箱匹配时登记公钥；否则打开官方页面并明确提示未完成。
-# 不覆盖已有密钥，不读取或记录私钥正文，不修改其它账户密钥和仓库地址。
+# 另建密钥不覆盖原文件，同步时核验指纹，不展示或记录私钥正文，不修改其它账户密钥和仓库地址。
 
 # >>> Jobs terminal style protection v1 >>>
 # 临时保护当前终端配色，业务进程自行管理原有退出清理。
+# 不支持调色板保护时，仍可用终端原色显示绿色自述。
+[[ -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 ]] || JOBS_SSH_PLAIN_INTRO=1
 jobs_terminal_style_run() {
     # 无法可靠保存原色时，沿用脚本已有的纯文本约定。
     jobs_terminal_style_plain() {
@@ -506,6 +508,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -858,6 +862,7 @@ LOG_FILE=""
 SSH_EMAIL=""
 SSH_ALGORITHM=""
 SSH_KEY_PATH=""
+SSH_AGENT_SYNCED=0
 SSH_GITHUB_LOGIN=""
 SSH_AUTHENTICATED_LOGIN=""
 SSH_REMOTE_REGISTERED=0
@@ -874,74 +879,265 @@ log() {
 }
 # 验证邮箱、算法与业务依赖，未通过时不写入密钥目录。
 check_environment() {
-  [[ "$SSH_EMAIL" =~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' ]] || {
+  [[ "$SSH_EMAIL" != *[[:cntrl:]]* && "$SSH_EMAIL" =~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' ]] || {
     log "✖ 邮箱格式无效，请修改邮箱后重试。"
     return 1
   }
   [[ "$SSH_ALGORITHM" == ed25519 || "$SSH_ALGORITHM" == rsa ]] || return 1
   local required
-  for required in ssh-keygen ssh-add ssh-agent ssh curl pbcopy; do
+  for required in ssh-keygen ssh-add ssh-agent ssh curl pbcopy /usr/bin/perl; do
     command -v "$required" >/dev/null 2>&1 || {
       log "✖ 缺少系统命令：$required。请先准备 macOS OpenSSH / Command Line Tools。"
       return 1
     }
   done
 }
-# 只复用算法、邮箱和公私钥配对均可验证的空口令个人密钥。
-key_matches_request() {
-  local candidate="$1" public_data private_public key_fingerprint
-  [[ -f "$candidate" && ! -L "$candidate" && -f "$candidate.pub" && ! -L "$candidate.pub" ]] || return 1
-  public_data="$(awk -v email="$SSH_EMAIL" '{ if ($3 == email) print $1 " " $2 }' "$candidate.pub")"
-  [[ -n "$public_data" ]] || return 1
-  if [[ "$SSH_ALGORITHM" == ed25519 ]]; then
-    [[ "$public_data" == ssh-ed25519\ * ]] || return 1
-  else
-    [[ "$public_data" == ssh-rsa\ * ]] || return 1
-    key_fingerprint="$(ssh-keygen -lf "$candidate.pub" 2>/dev/null)" || return 1
-    [[ "$key_fingerprint" == 4096\ * ]] || return 1
-  fi
-  private_public="$(ssh-keygen -y -P '' -f "$candidate" 2>/dev/null)" || return 1
-  [[ "$(print -r -- "$private_public" | awk '{print $1 " " $2}')" == "$public_data" ]]
+# 只检查当前账户的普通密钥对。以私钥派生的公钥核对身份，不用文件名推断算法。
+inspect_personal_key() {
+  local key="$1" identity derived type data private_type private_data
+  [[ -f "$key" && -O "$key" && ! -L "$key" && -f "$key.pub" && -O "$key.pub" && ! -L "$key.pub" ]] || return 1
+  awk 'NR > 1 {exit 1} END {if (!NR) exit 1}' "$key.pub" || return 1
+  read -r type data public_note < "$key.pub" || [[ -n "$data" ]] || return 1
+  [[ "$type" == ssh-ed25519 || "$type" == ssh-rsa ]] || return 1
+  [[ "$type" == "ssh-$SSH_ALGORITHM" ]] || return 2
+  [[ -n "$data" ]] || return 1
+  identity="$(ssh-keygen -E sha256 -lf "$key.pub" 2>/dev/null)" || return 1
+  [[ "$identity" != *$'\n'* ]] || return 1
+  [[ "$SSH_ALGORITHM" != rsa || "$identity" == '4096 '* ]] || return 2
+  derived="$(ssh-keygen -y -P '' -f "$key" 2>/dev/null)" || return 1
+  read -r private_type private_data private_note <<< "$derived"
+  [[ "$private_type" == "$type" && "$private_data" == "$data" ]] || return 1
+  pair_fp="${identity#* }"
+  pair_fp="${pair_fp%% *}"
+  [[ "$pair_fp" == SHA256:* ]] || return 1
+  agent_note=''
+  agent_present=0
+  local bits fingerprint note
+  while read -r bits fingerprint note; do
+    [[ "$fingerprint" == "$pair_fp" ]] || continue
+    agent_note="${note% (*)}"
+    agent_present=1
+    break
+  done <<< "$agent_list"
 }
-# 选择可复用路径或未占用的新文件名，永远不触发覆盖询问。
+# 只看工具托管块的 IdentityFile，不执行配置中的命令，也不跟随任意路径。
+managed_key_name() {
+  local config="$HOME/.ssh/config"
+  [[ -f "$config" && ! -L "$config" ]] || return 0
+  awk '
+    /^# >>> Jobs personal GitHub SSH >>>/ { active=1; next }
+    /^# <<</ { active=0 }
+    active && $1=="IdentityFile" { gsub(/"/, "", $2); sub(/^~\/\.ssh\//, "", $2); print $2; exit }
+  ' "$config"
+}
+# 邮箱不一致时只接受明确选择，返回邮箱输入和取消分别处理。
+choose_email_action() {
+  local key="$1" selection rc=0
+  if [[ "$mode" != interactive ]]; then
+    log "✖ ${key:t} 的邮箱备注不一致，请双击脚本选择同步或重新生成。未修改密钥。"
+    return 1
+  fi
+  local agent_label="${(V)agent_note:-—}"
+  (( agent_present )) || agent_label='未加载本次密钥'
+  (( agent_available )) || agent_label='不可用，稍后尝试启动'
+  print -r -- "个人 SSH 密钥邮箱不一致：${key:t}（$SSH_ALGORITHM）"
+  print -r -- "指纹：$pair_fp"
+  print -r -- "公钥备注：${(V)public_note:-—}"
+  print -r -- "私钥备注：${(V)private_note:-—}"
+  print -r -- "ssh-agent：$agent_label"
+  print -r -- "目标邮箱：${(V)SSH_EMAIL}"
+  print -r -- '同步保留指纹，只更新这把密钥的备注。重新生成会另存新密钥并切换配置。'
+  selection="$(printf '%s\n' '← 返回上一层' '同步更新邮箱' '重新生成密钥（保留原密钥）' |
+    FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' "$SSH_FZF_BIN" --height=10 --layout=reverse --border --no-sort --sync \
+      --bind='load:pos(2),up:up,down:down,tab:down,btab:up' --expect=left --prompt='邮箱不一致 > ' \
+      --header='↑/↓ 选择，回车确认；← 返回上一层（邮箱）；Esc 取消')" || rc=$?
+  if (( rc == 0 || rc == 1 )) && [[ "$selection" == left || "$selection" == left$'\n'* ]]; then
+    return 10
+  fi
+  case "$rc" in
+    0) ;;
+    1|130) print -r -- '已取消，密钥和配置保持不变。'; return 130 ;;
+    *) print -u2 -r -- "✖ fzf 失败（$rc），密钥和配置保持不变。"; return 1 ;;
+  esac
+  case "${selection#$'\n'}" in
+    '← 返回上一层') return 10 ;;
+    '同步更新邮箱') action=sync ;;
+    '重新生成密钥（保留原密钥）') action=new ;;
+    *) return 1 ;;
+  esac
+}
+# 只刷新指定身份，并以指纹和完整备注验证 agent 返回的结果。
+refresh_agent_identity() {
+  local key="$1" expected="$2" bits fingerprint note entries
+  ssh-add -q -k "$key" </dev/null 2>> "$LOG_FILE" || return 1
+  entries="$(ssh-add -E sha256 -l 2>/dev/null)" || return 1
+  while read -r bits fingerprint note; do
+    [[ "$fingerprint" == "$expected" && "${note% (*)}" == "$SSH_EMAIL" ]] && return 0
+  done <<< "$entries"
+  return 1
+}
+# 在私有目录中改备注。原文件只在新旧指纹一致时替换，失败时恢复本轮已换的文件。
+sync_personal_email() {
+  setopt LOCAL_OPTIONS LOCAL_TRAPS
+  local key="$1" expected="$pair_fp" work saved_public="$public_note" saved_private="$private_note"
+  local private_changed=0 public_changed=0 committed=0 restore_failed=0
+  local was_loaded="$agent_present" agent_attempted=0
+  [[ ! -L "$key" && ! -L "$key.pub" && "$(stat -f %l "$key")" == 1 && "$(stat -f %l "$key.pub")" == 1 ]] || {
+    log '✖ 发现硬链接，无法保证只修改选定的密钥，已停止。'
+    return 1
+  }
+  work="$(mktemp -d "${key:h}/.jobs-sync.XXXXXXXX")" || return 1
+  trap 'return 130' INT HUP TERM
+  {
+    if [[ "$saved_private" != "$SSH_EMAIL" || "$saved_public" != "$SSH_EMAIL" ]]; then
+      cp -p "$key" "$work/key" && cp -p "$key.pub" "$work/key.pub" || return 1
+      if [[ "$saved_private" != "$SSH_EMAIL" ]]; then
+        ssh-keygen -q -c -P '' -C "$SSH_EMAIL" -f "$work/key" </dev/null >/dev/null 2>&1 || return 1
+      else
+        ssh-keygen -y -P '' -f "$work/key" > "$work/key.pub" 2>/dev/null || return 1
+      fi
+      inspect_personal_key "$work/key" && [[ "$pair_fp" == "$expected" &&
+        "$public_note" == "$SSH_EMAIL" && "$private_note" == "$SSH_EMAIL" ]] || return 1
+      # 再次核对用户确认的文件，避免等待选择期间目标被更换。
+      inspect_personal_key "$key" && [[ "$pair_fp" == "$expected" &&
+        "$private_note" == "$saved_private" && "$public_note" == "$saved_public" ]] || return 1
+      if [[ "$saved_private" != "$SSH_EMAIL" ]]; then
+        chmod "$(stat -f %Lp "$key")" "$work/key" || return 1
+        ln "$key" "$work/old" || return 1
+        private_changed=1
+        mv -f "$work/key" "$key" || return 1
+      fi
+      if [[ "$saved_public" != "$SSH_EMAIL" ]]; then
+        chmod "$(stat -f %Lp "$key.pub")" "$work/key.pub" || return 1
+        ln "$key.pub" "$work/old.pub" || return 1
+        public_changed=1
+        mv -f "$work/key.pub" "$key.pub" || return 1
+      fi
+    fi
+    inspect_personal_key "$key" && [[ "$pair_fp" == "$expected" &&
+      "$public_note" == "$SSH_EMAIL" && "$private_note" == "$SSH_EMAIL" ]] || return 1
+    if (( agent_available )); then
+      agent_attempted=1
+      refresh_agent_identity "$key" "$expected" || { log "✖ ssh-agent 备注更新或核验失败。"; return 1; }
+      SSH_AGENT_SYNCED=1
+    fi
+    committed=1
+  } always {
+    if (( ! committed )); then
+      if (( public_changed )) && [[ ! "$work/old.pub" -ef "$key.pub" ]]; then
+        mv -f "$work/old.pub" "$key.pub" || restore_failed=1
+      fi
+      if (( private_changed )) && [[ ! "$work/old" -ef "$key" ]]; then
+        mv -f "$work/old" "$key" || restore_failed=1
+      fi
+      if (( agent_attempted && ! restore_failed )); then
+        if (( was_loaded )); then
+          ssh-add -q -k "$key" </dev/null 2>/dev/null || log "⚠ 请核对 ssh-agent 内的原身份。"
+        elif ssh-add -l 2>/dev/null | awk -v fp="$expected" '$2==fp {found=1} END {exit !found}'; then
+          ssh-add -q -k -d "$key.pub" >/dev/null 2>&1 || log "⚠ 请核对 ssh-agent 新增的身份。"
+        fi
+      fi
+    fi
+    if (( restore_failed )); then
+      log "✖ 恢复未完成，请保留并检查备份目录：$work"
+    else
+      rm -f -- "$work/key" "$work/key.pub" "$work/old" "$work/old.pub"
+      rmdir "$work" || log "⚠ 请检查临时目录：$work"
+    fi
+  }
+  log "✔ 已同步公钥和私钥邮箱备注，指纹保持不变：$expected"
+  (( ! SSH_AGENT_SYNCED )) || log '✔ ssh-agent 已同步并核验指纹和邮箱。'
+}
+# 新密钥先在独立目录生成，再独占发布两个文件，绝不覆盖同名密钥。
+create_personal_key() {
+  local base="$1" candidate="$1" suffix index=0 work
+  local -a key_options
+  suffix="$(print -rn -- "$SSH_EMAIL" | cksum | awk '{print $1}')"
+  while [[ -e "$candidate" || -L "$candidate" || -e "$candidate.pub" || -L "$candidate.pub" ]]; do
+    (( ++index <= 100 )) || return 1
+    candidate="${base}_${suffix}_${index}"
+  done
+  work="$(mktemp -d "${base:h}/.jobs-create.XXXXXXXX")" || return 1
+  {
+    key_options=(-q -t "$SSH_ALGORITHM" -C "$SSH_EMAIL" -f "$work/key" -N '')
+    [[ "$SSH_ALGORITHM" != rsa ]] || key_options+=(-b 4096)
+    ssh-keygen "${key_options[@]}" >> "$LOG_FILE" 2>&1 || return 1
+    inspect_personal_key "$work/key" && [[ "$public_note" == "$SSH_EMAIL" && "$private_note" == "$SSH_EMAIL" ]] || return 1
+    /usr/bin/perl -e 'link($ARGV[0], $ARGV[1]) or exit 1' "$work/key" "$candidate" || return 1
+    if ! /usr/bin/perl -e 'link($ARGV[0], $ARGV[1]) or exit 1' "$work/key.pub" "$candidate.pub"; then
+      [[ ! "$candidate" -ef "$work/key" ]] || rm -f -- "$candidate"
+      return 1
+    fi
+    SSH_KEY_PATH="$candidate"
+  } always {
+    rm -f -- "$work/key" "$work/key.pub"
+    rmdir "$work" || log "⚠ 请检查临时目录：$work"
+  }
+  log "✔ 已生成个人密钥：$SSH_KEY_PATH"
+}
+# 优先复用完整匹配项。若有多个不匹配项，优先展示当前配置的密钥，其次展示默认密钥。
 prepare_personal_key() {
-  local ssh_dir="$HOME/.ssh" candidate base suffix index=0
-  if [[ -L "$ssh_dir" || ( -e "$ssh_dir" && ! -d "$ssh_dir" ) ]]; then
-    log "✖ .ssh 是符号链接或非目录，未创建密钥或修改目标权限，请检查后重试。"
+  local ssh_dir="$HOME/.ssh" base candidate configured conflict='' action='' mode="${1:-worker}"
+  local public_note private_note agent_note pair_fp agent_list agent_present agent_result=0 agent_available=0
+  local -aU candidates
+  local invalid="" best=4 rank rc
+  if [[ -L "$ssh_dir" || ( -e "$ssh_dir" && ( ! -d "$ssh_dir" || ! -O "$ssh_dir" ) ) ]]; then
+    log "✖ .ssh 不是当前用户的普通目录，已停止。"
     return 1
   fi
   umask 077
-  mkdir -p "$ssh_dir" || return 1
-  chmod 700 "$ssh_dir" || return 1
   base="$ssh_dir/id_${SSH_ALGORITHM}_personal"
-  for candidate in "$base" "$ssh_dir/id_rsa_personal"; do
-    if key_matches_request "$candidate"; then
-      SSH_KEY_PATH="$candidate"
-      log "✔ 已复用匹配邮箱与算法的密钥：$SSH_KEY_PATH"
-      return 0
+  configured="$(managed_key_name)"
+  [[ -z "$configured" ]] || candidates+=("$ssh_dir/$configured")
+  candidates+=("$base" "$ssh_dir/id_rsa_personal" "$ssh_dir"/id_${SSH_ALGORITHM}_personal_*(N.) "$ssh_dir"/id_rsa_personal_*(N.))
+  agent_list="$(ssh-add -E sha256 -l 2>/dev/null)" || agent_result=$?
+  (( agent_result > 1 )) || agent_available=1
+  for candidate in "${candidates[@]}"; do
+    [[ "${candidate:h}" == "$ssh_dir" && "${candidate:t}" =~ '^id_(ed25519|rsa)_personal(_([0-9]{1,10}|[0-9a-f]{10})_[1-9][0-9]{0,2}|_[0-9a-f]{12}(_[1-9][0-9]*)?)?$' ]] || continue
+    [[ -e "$candidate" && -e "$candidate.pub" ]] || continue
+    rc=0
+    inspect_personal_key "$candidate" || rc=$?
+    if (( rc )); then
+      (( rc == 2 )) || invalid="$candidate"
+      continue
     fi
-  done
-  candidate="$base"
-  suffix="$(print -rn -- "$SSH_EMAIL" | cksum | awk '{print $1}')"
-  while [[ -e "$candidate" || -L "$candidate" || -e "$candidate.pub" || -L "$candidate.pub" ]]; do
-    if key_matches_request "$candidate"; then
-      SSH_KEY_PATH="$candidate"
-      log "✔ 已复用匹配邮箱与算法的密钥：$SSH_KEY_PATH"
-      return 0
+    # 按文件匹配程度排序。同等条件下保留托管配置、默认名、后缀名的次序。
+    rank=0
+    [[ "$public_note" == "$SSH_EMAIL" ]] || (( ++rank ))
+    [[ "$private_note" == "$SSH_EMAIL" ]] || (( ++rank ))
+    if (( rank < best )); then
+      best=$rank
+      conflict="$candidate"
     fi
-    (( index += 1 ))
-    candidate="${base}_${suffix}_${index}"
-    (( index <= 100 )) || return 1
+    (( best != 0 )) || break
   done
-  SSH_KEY_PATH="$candidate"
-  local -a key_options
-  key_options=(-t "$SSH_ALGORITHM" -C "$SSH_EMAIL" -f "$SSH_KEY_PATH" -N '')
-  [[ "$SSH_ALGORITHM" != rsa ]] || key_options+=(-b 4096)
-  if ! ssh-keygen "${key_options[@]}" >> "$LOG_FILE" 2>&1; then
-    log "✖ 密钥生成失败；已有密钥未覆盖。详见日志。"
+  if [[ -z "$conflict" && -n "$invalid" ]]; then
+    log "✖ 无法验证密钥对 ${invalid:t}。请检查公私钥是否配对、权限与口令，未生成新密钥。"
     return 1
   fi
-  log "✔ 已生成个人密钥：$SSH_KEY_PATH"
+  if [[ -n "$conflict" ]]; then
+    inspect_personal_key "$conflict" || return 1
+    if [[ "$public_note" == "$SSH_EMAIL" && "$private_note" == "$SSH_EMAIL" &&
+          ( "$agent_present" == 0 || "$agent_note" == "$SSH_EMAIL" ) ]]; then
+      chmod 700 "$ssh_dir" || return 1
+      SSH_KEY_PATH="$conflict"
+      log "✔ 已复用匹配邮箱与算法的密钥：$SSH_KEY_PATH"
+      return 0
+    fi
+    choose_email_action "$conflict" || return $?
+    if [[ "$action" == sync ]]; then
+      [[ -d "$ssh_dir" && -O "$ssh_dir" && ! -L "$ssh_dir" ]] && chmod 700 "$ssh_dir" || return 1
+      if ! sync_personal_email "$conflict"; then
+        log "✖ 邮箱同步未完成，已停止，未生成新密钥。"
+        return 1
+      fi
+      SSH_KEY_PATH="$conflict"
+      return 0
+    fi
+    [[ "$action" == new ]] || return 1
+  fi
+  mkdir -p "$ssh_dir" && [[ ! -L "$ssh_dir" && -O "$ssh_dir" ]] && chmod 700 "$ssh_dir" || return 1
+  create_personal_key "$base" || { log '✖ 密钥生成失败，未覆盖原有密钥。'; return 1; }
 }
 # 说明跟随密钥目录；独占创建，已有任意同名项都保留，失败不阻断 SSH 配置。
 write_ssh_readme() {
@@ -980,7 +1176,7 @@ write_ssh_readme() {
 | `known_hosts` | 保存已验证的远端服务器主机公钥，用于识别服务器、防止连接到冒充主机；它不是你的个人公钥清单。 |
 | `README.md` | 本说明文件，仅解释目录用途，不参与 SSH 认证。 |
 
-同算法和邮箱匹配的密钥可以复用；默认文件名已被其它密钥占用时，工具会追加邮箱摘要和必要序号，例如 `id_ed25519_personal_摘要_1`，其公钥始终为同名文件追加 `.pub`。以本轮实际文件名和 `config` 中的 IdentityFile 为准，不要根据示例改名。旧密钥、配置备份及其它账户文件也可能存在，本表不代表目录中只允许这些文件。
+同算法和邮箱匹配的密钥可以复用。邮箱不一致时可同步所选密钥的备注并核对指纹，也可保留旧密钥另建一对。默认文件名已被其它密钥占用时，工具会追加邮箱摘要和必要序号，例如 `id_ed25519_personal_摘要_1`，其公钥始终为同名文件追加 `.pub`。以本轮实际文件名和 `config` 中的 IdentityFile 为准，不要根据示例改名。旧密钥、配置备份及其它账户文件也可能存在，本表不代表目录中只允许这些文件。
 
 ## 二、<span id="ssh-safety">公私钥区别与安全保管</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -1057,16 +1253,18 @@ configure_ssh() {
 }
 # 优先复用当前 agent；必要时启动当前会话 agent，不反复追加 Shell 启动配置。
 load_ssh_agent() {
-  local agent_result=0 agent_environment
+  (( SSH_AGENT_SYNCED == 0 )) || return 0
+  local agent_result=0 agent_environment identity
   ssh-add -l >/dev/null 2>&1 || agent_result=$?
   if (( agent_result > 1 )); then
     agent_environment="$(ssh-agent -s)" || { log "⚠ agent 启动失败；SSH 仍可通过 IdentityFile 使用私钥。"; return 0; }
     eval "$agent_environment" >/dev/null
   fi
-  if ssh-add "$SSH_KEY_PATH" >> "$LOG_FILE" 2>&1; then
-    log "✔ 已将本次密钥加载到 ssh-agent。"
+  identity="$(ssh-keygen -E sha256 -lf "$SSH_KEY_PATH.pub" | awk '{print $2}')"
+  if [[ -n "$identity" ]] && refresh_agent_identity "$SSH_KEY_PATH" "$identity"; then
+    log "✔ 已加载本次密钥并核验 ssh-agent 指纹和邮箱。"
   else
-    log "⚠ agent 加载失败；SSH 仍可通过 IdentityFile 使用私钥。"
+    log "⚠ agent 加载或备注核验失败；SSH 仍可通过 IdentityFile 使用私钥。"
   fi
 }
 # 仅通过 GitHub 官方 HTTPS 元数据补齐首次信任，已有主机记录保持原样。
@@ -1300,14 +1498,15 @@ show_setup_result() {
   log "ℹ Sourcetree 账户页图标与实际 SSH 认证分开判断；不会覆盖其它密钥来消除图标。"
   log "ℹ 日志：$LOG_FILE"
 }
-# 接收邮箱与算法后连续完成本机配置和远端验证，不重复确认。
+# 接收邮箱与算法后连续完成本机配置和远端验证，遇到邮箱冲突时先等用户选择。
 run_worker() {
   setopt NO_NOMATCH
   SSH_EMAIL="$1"
   SSH_ALGORITHM="$2"
   : > "$LOG_FILE"
   check_environment || return 1
-  prepare_personal_key || return 1
+  SSH_AGENT_SYNCED=0
+  prepare_personal_key "${3:-worker}" || return $?
   write_ssh_readme
   configure_ssh || return 1
   load_ssh_agent
@@ -1316,9 +1515,9 @@ run_worker() {
   configure_sourcetree_aliases
   show_setup_result
 }
-# 展示用途与影响，未确认或无交互输入时不执行真实业务。
+# 展示用途与影响，使用终端可读的自述样式。
 jobs_intro_text() {
-  if [[ -t 1 ]] && jobs_prompt_color_ready; then
+  if [[ -t 1 && -n "${TERM:-}" && "$TERM" != dumb && -z "${JOBS_SSH_PLAIN_INTRO:-}" ]]; then
     printf '\033[0;32m%s\033[0m\n' "$1"
   else
     print -r -- "$1"
@@ -1327,12 +1526,13 @@ jobs_intro_text() {
 
 show_script_intro_and_wait() {
   jobs_intro_text '==================== 个人 SSH 密钥 ===================='
-  jobs_intro_text '用途：fzf 选择算法，输入绑定邮箱后自动生成/复用、配置、加载及验证。'
-  jobs_intro_text '影响：写入当前用户 .ssh；密钥不覆盖，修改 SSH 配置前备份。'
+  jobs_intro_text '用途：选择算法、输入邮箱，生成或复用个人 SSH 密钥，配置并验证连接。'
+  jobs_intro_text '邮箱不一致时可同步公钥、私钥及 ssh-agent 备注，或另存新密钥并保留原密钥。'
+  jobs_intro_text '影响：写入当前用户 .ssh，修改 SSH 配置前备份。'
   jobs_intro_text '仅在未占用时新建 .ssh/README.md 用途说明；已有同名文件、链接或目录均保留。'
   jobs_intro_text 'GitHub 严格认证通过后，以实际账号添加 Sourcetree 相对链接；原密钥不改名，冲突文件保留。'
   jobs_intro_text '新密钥使用空口令；远端自动登记须 gh 已授权且邮箱匹配。'
-  jobs_intro_text '取消：确认前 Ctrl+C，算法菜单选择取消或按 Esc。'
+  jobs_intro_text '取消：确认前 Ctrl+C，算法菜单按 Esc，← 返回自述。'
   [[ -t 0 && -t 1 ]] || { print -u2 -r -- '✖ 请在可交互终端运行。'; return 1; }
   local jobs_intro_reply
   while true; do
@@ -1347,7 +1547,7 @@ find_fzf() {
     [[ -n "$candidate" && -x "$candidate" ]] || continue
     "$candidate" --version >/dev/null 2>&1 || continue
     help_text="$("$candidate" --help 2>/dev/null)" || continue
-    for required_option in --height --layout --border --bind --header --no-sort; do
+    for required_option in --height --layout --border --bind --header --no-sort --sync --expect; do
       [[ "$help_text" == *"$required_option"* ]] || break
     done
     [[ "$help_text" == *"$required_option"* ]] || continue
@@ -1364,21 +1564,25 @@ choose_key_type() {
   print -r -- "RSA 4096：主要兼容不支持 ED25519 的旧系统；位数更大不等于一定更安全。"
   while true; do
     selector_result=0
-    selection="$(printf '%s\n' 'ED25519（推荐）' 'RSA 4096' '打开 GitHub 公钥网页' '打开本机密钥文件夹' '打开 GitHub Token 网页' '取消本轮' |
+    selection="$(printf '%s\n' 'ED25519（推荐）' 'RSA 4096' '打开 GitHub 公钥网页' '打开本机密钥文件夹' '打开 GitHub Token 网页' |
       FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' "$SSH_FZF_BIN" --height=12 --layout=reverse --border --no-sort \
-        --bind='tab:down,btab:up' --prompt='密钥算法 > ' --header='方向键 / Tab 选择，回车确认；Esc 取消')" || selector_result=$?
+        --bind='up:up,down:down,tab:down,btab:up' --expect=left --prompt='密钥算法 > ' --header='↑/↓ 或 Tab 选择，回车确认；← 返回自述；Esc 取消')" || selector_result=$?
+    if (( selector_result == 0 || selector_result == 1 )) && [[ "$selection" == left || "$selection" == left$'\n'* ]]; then
+      show_script_intro_and_wait || return $?
+      continue
+    fi
     case "$selector_result" in
       0) ;;
       1|130) print -r -- '已取消，未生成密钥。'; return 130 ;;
       *) print -u2 -r -- "✖ fzf 失败（$selector_result），未生成密钥。"; return 1 ;;
     esac
+    selection="${selection#$'\n'}"
     case "$selection" in
       'ED25519（推荐）') SSH_ALGORITHM=ed25519; return 0 ;;
       'RSA 4096') SSH_ALGORITHM=rsa; return 0 ;;
       '打开 GitHub 公钥网页') open https://github.com/settings/ssh/new || return 1 ;;
       '打开本机密钥文件夹') mkdir -p "$HOME/.ssh" && open "$HOME/.ssh" || return 1 ;;
       '打开 GitHub Token 网页') open https://github.com/settings/tokens || return 1 ;;
-      '取消本轮') print -r -- '已取消，未生成密钥。'; return 130 ;;
       *) print -u2 -r -- '✖ 选择为空或无效，未生成密钥。'; return 1 ;;
     esac
   done
@@ -1415,7 +1619,7 @@ jobs_read_config_line() {
 }
 # 邮箱是唯一必需文字输入，左方向键可重选算法。
 get_email() {
-  local default_email="295060456@qq.com"
+  local default_email="lg295060456@gmail.com"
   jobs_read_config_line "$(jobs_prompt_render "绑定邮箱（回车使用 $default_email；← 返回算法选择）：")" || return $?
   SSH_EMAIL="${REPLY:-$default_email}"
 }
@@ -1426,12 +1630,14 @@ run_cli() {
   local result=0
   while true; do
     choose_key_type || return $?
-    result=0
-    get_email || result=$?
-    (( result == 10 )) && continue
-    (( result == 0 )) || return "$result"
-    run_worker "$SSH_EMAIL" "$SSH_ALGORITHM"
-    return $?
+    while true; do
+      result=0
+      get_email || result=$?
+      (( result == 10 )) && break
+      (( result == 0 )) || return "$result"
+      run_worker "$SSH_EMAIL" "$SSH_ALGORITHM" interactive || result=$?
+      (( result == 10 )) || return "$result"
+    done
   done
 }
 # 支持终端入口与供隔离验证使用的明确参数入口。
@@ -1441,7 +1647,7 @@ run_entry() {
   elif (( $# == 0 )); then
     run_cli
   else
-    print -u2 -r -- '用法：直接运行进入终端菜单；--worker <邮箱> <ed25519|rsa> 非交互执行。'
+    print -u2 -r -- '用法：直接运行进入终端菜单；--worker <邮箱> <ed25519|rsa> 非交互执行（邮箱冲突时停止）。'
     return 1
   fi
 }

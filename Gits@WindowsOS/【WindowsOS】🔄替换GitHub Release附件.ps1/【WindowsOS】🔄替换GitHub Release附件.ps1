@@ -475,7 +475,7 @@ function Show-ReleaseIntro {
 # 读取一行并把 EOF 当作停止条件。
 function Read-ReleaseInput {
     param([string]$Prompt)
-    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline
+    Write-JobsEnterChoiceText ($Prompt + '：') -NoNewline -Question
     $line = [Console]::ReadLine()
     if ($null -eq $line) {
         throw '输入已结束，停止操作。'

@@ -278,6 +278,11 @@ jobs_brew_release_route() {
 jobs_terminal_style_run() {
     # 无法可靠保存原色时，沿用脚本已有的纯文本约定。
     jobs_terminal_style_plain() {
+        # 不能切换调色板时，仅为交互自述保留 ANSI。
+        if [[ -t 1 && -z "${NO_COLOR+x}" && "${PLAIN_OUTPUT:-0}" != 1 && -n "${TERM:-}" && "$TERM" != dumb ]] &&
+           (( $(/usr/bin/tput colors 2>/dev/null || echo 0) >= 8 )); then
+            export JOBS_INTRO_ANSI=1
+        fi
         PLAIN_OUTPUT=1
         NO_COLOR=1
         FORCE_COLOR=0
@@ -774,6 +779,8 @@ jobs_terminal_style_bootstrap() {
        env | LC_ALL=C grep -qiE '^(SOURCETREE|SOURCE_TREE)'; then
         return 0
     fi
+    # Apple 终端支持 ANSI 文字颜色，跳过可能失答并吞掉按键的调色板查询。
+    [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && return 0
     case ${JOBS_TERMINAL_STYLE_OWNER:-} in
         ''|*[!0-9]*) ;;
         *)
@@ -1465,7 +1472,7 @@ jobs_fzf_ensure() {
     command_status=("${pipestatus[@]}")
     result=${command_status[1]}
     log_result=${command_status[2]}
-    if (( log_result != 0 )); then print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
+    if (( log_result != 0 )); then jobs_prompt_output print -u2 -r -- "✖ fzf 输出记录失败，退出码 $log_result；未继续重试或报告就绪。"; return "$log_result"; fi
     if (( result == 0 )); then
       rehash
       if jobs_fzf_find; then jobs_fzf_note "✔ fzf 已通过版本与菜单选项复检：$JOBS_FZF_BIN"; return 0; fi
@@ -1486,9 +1493,19 @@ jobs_fzf_ensure() {
 # 依赖获取和选择只在本次已确认流程中使用。
 # 形成独立的选择结果、动作与查询，不把返回控制混入业务数据。
 jobs_fzf_pick() {
+  local code
+  while true; do
+    code=0
+    jobs_fzf_pick_once "$@" || code=$?
+    (( code == 21 )) || return "$code"
+    # 在子进程重显首屏，避免重新解析参数时改变当前执行计划。
+    ( show_download_intro_and_wait ) >&2 || return $?
+  done
+}
+jobs_fzf_pick_once() {
   local title="$1" level="${2:-root}" selected="" result=0 record="" key="" choice="" index=0 header=""
   shift 2
-  local -a choices=("$@") menu=($'C\t× 取消本轮')
+  local -a choices=("$@") menu=()
   JOBS_FZF_SELECTED=""
   JOBS_FZF_QUERY="${JOBS_FZF_INITIAL_QUERY:-}"
   (( ${#choices[@]} )) || return 1
@@ -1500,7 +1517,7 @@ jobs_fzf_pick() {
   if (( ${#choices[@]} == 1 && ! force )); then JOBS_FZF_SELECTED="${choices[1]}"; return 0; fi
   jobs_fzf_ensure >&2 || return $?
   if [[ "$level" == root ]]; then
-    header='↑/↓ 或 Tab 选择；回车确认；← / Esc / Ctrl+C 取消'
+    header='↑/↓ 或 Tab 选择；回车确认；← 返回自述；Esc / Ctrl+C 取消'
   else
     menu+=($'B\t← 返回上一层')
     header='↑/↓ 或 Tab 选择；回车确认；← 返回上一层；Esc / Ctrl+C 取消'
@@ -1510,9 +1527,11 @@ jobs_fzf_pick() {
     (( index += 1 ))
     menu+=("D${index}"$'\t'"$choice")
   done
+  local bindings='up:up,down:down,tab:down,shift-tab:up'
+  [[ "$level" == root || -n "$JOBS_FZF_QUERY" ]] || bindings+=',start:pos(2)'
   selected="$(print -rl -- "${menu[@]}" | /usr/bin/env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND \
     "$JOBS_FZF_BIN" --no-multi --sync --print-query --query="$JOBS_FZF_QUERY" --layout=reverse --height=60% --border --delimiter=$'\t' --with-nth=2.. --prompt="$title > " \
-      --bind='up:up,down:down,tab:down,shift-tab:up' --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-alt-left,ctrl-shift-left,ctrl-alt-shift-left --header="$header")" || result=$?
+      --bind="$bindings" --expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-alt-left,ctrl-shift-left,ctrl-alt-shift-left --header="$header")" || result=$?
   if [[ "$selected" == *$'\n'* ]]; then
     JOBS_FZF_QUERY="${selected%%$'\n'*}"
     selected="${selected#*$'\n'}"
@@ -1521,11 +1540,11 @@ jobs_fzf_pick() {
   fi
   if [[ "$key" == left || "$key" == *-left ]]; then
     jobs_config_drain_input || return $?
-    [[ "$level" == root ]] && return 130 || return 20
+    [[ "$level" == root ]] && return 21 || return 20
   fi
   (( result == 0 )) || { (( result == 1 || result == 130 )) && return 130; return "$result"; }
   key="${record%%$'\t'*}"
-  [[ -n "$record" && "$key" != C ]] || return 130
+  [[ -n "$record" ]] || return 130
   [[ "$key" != B ]] || return 20
   [[ "$key" == D<-> ]] || { jobs_fzf_note '✖ 选择器返回无效操作标记。'; return 1; }
   index="${key#D}"
@@ -1799,7 +1818,7 @@ jobs_brew_install_or_exit() {
 # <<< Jobs Homebrew install choice <<<
 jobs_intro_style() {
   local intro_color=0
-  if [[ -t 1 ]] && jobs_prompt_color_ready; then
+  if [[ -t 1 && "${IS_SOURCETREE_RUNTIME:-0}" != 1 ]] && { jobs_prompt_color_ready || [[ "${JOBS_INTRO_ANSI:-0}" == 1 ]]; }; then
     intro_color=1
   fi
   /usr/bin/awk -v color="$intro_color" '
@@ -2236,7 +2255,7 @@ exit $result;
     if (( result != 124 )) && ! LC_ALL=C /usr/bin/grep -Eiq 'could not resolve (host|proxy)|failed to connect|connection (reset|refused|timed out|closed|aborted)|operation timed out|operation too slow|timeout was reached|curl (18|28|35|52|55|56|92)|network is unreachable|early EOF|unexpected disconnect|remote end hung up|SSL_ERROR_SYSCALL|TLS connection was non-properly terminated|HTTP/2 stream .*not closed cleanly|requested URL returned error: (408|429|5[0-9][0-9])|RPC failed' "$error_file"; then
       return "$result"
     fi
-    print -u2 -r -- "⚠ Git ${git_operation} 网络失败（退出码 ${result}）；${retry_delay} 秒后重试 $(( attempt + 1 ))/${attempt_limit}。"
+    jobs_prompt_output print -u2 -r -- "⚠ Git ${git_operation} 网络失败（退出码 ${result}）；${retry_delay} 秒后重试 $(( attempt + 1 ))/${attempt_limit}。"
     if (( retry_delay > 0 )); then
       /bin/sleep "$retry_delay" &
       watchdog_pid=$!
@@ -3909,7 +3928,7 @@ add_new_git_url_interactive() {
     jobs_prompt_output echo "  支持：https://git.example.com/group/project"
     jobs_prompt_output echo "  支持：ssh://git@git.example.com:2222/group/project.git"
     echo "  支持：git@git.example.com:group/project.git"
-    jobs_prompt_output echo "  输入一个空格后回车：返回上一页"
+    jobs_prompt_output --question echo "  输入一个空格后回车：返回上一页"
     jobs_prompt_output --question printf 'Git 地址：'
 
     local input=""
@@ -4355,10 +4374,7 @@ run_management_download() {
   report_completion || return $? # 成功后汇总结果与日志位置。
 }
 # 先选择用途，默认只拉取在维护依赖和父仓写操作之前分流。
-show_download_intro_and_select() {
-  initialize_script_paths || return 1
-  local selected="" picker_result=0 mode_cursor=1
-  [[ "${DOWNLOAD_OPERATION_MODE:-readonly}" == maintenance ]] && mode_cursor=2
+show_download_intro_and_wait() {
   print -r -- '================ Git 子模块下载与同步 ================' | jobs_intro_style title
   print -r -- '同步策略版本：2026.10.27-audited（单文件共享实现、失败恢复与逐仓完成标记）' | jobs_intro_style body
   print -r -- '下载保护：已完整获取的对象跨运行保留；默认单次最多900秒、网络失败最多3次，可通过 JOBS_DOWNLOAD_* 调整。' | jobs_intro_style body
@@ -4366,15 +4382,22 @@ show_download_intro_and_select() {
   print -r -- '同步策略：只拉取跟随各层目标分支最新；维护模式保留本仓清单及原提交开关。' | jobs_intro_style body
   print -r -- "目标父仓：$REPO_ROOT" | jobs_intro_style body
   print -r -- '只拉取不暂存、不提交、不推送；维护模式会登记子仓，沿用 AUTO_PARENT_*。危险舍弃另需 YES。' | jobs_intro_style body
-  print -r -- '先通过 fzf 选择用途，再阅读对应自述并回车确认；← 从维护菜单返回本页，Esc / Ctrl+C 取消。' | jobs_intro_style body
+  print -r -- '回车后检查 fzf 并选择用途，再确认具体同步模式；← 从维护菜单返回本页，Esc / Ctrl+C 取消。' | jobs_intro_style body
   if [[ ! -t 0 || ! -t 1 ]]; then
     print -u2 -r -- '当前没有可交互终端，未执行任何同步；请在终端重新运行。'
     return 1
   fi
-  if ! jobs_fzf_find; then
-    IFS= read -r "?$(jobs_prompt_render '本页用途选择需要准备健康 fzf，随后仍需确认具体同步模式；按回车继续准备，Ctrl+C 取消：')" || return 130
-  fi
-  selected="$(jobs_fzf_choose '选择用途（默认取消）' root '只拉取（默认，不暂存、不提交、不推送）' '维护子模块（使用本仓清单及原提交开关）')" || picker_result=$?
+  local reply
+  while true; do
+    IFS= read -r "reply?$(jobs_prompt_render '按回车继续，Ctrl+C 取消：')" || return 130
+    [[ -z "$reply" ]] && return 0
+  done
+}
+show_download_intro_and_select() {
+  initialize_script_paths || return 1
+  local selected="" picker_result=0
+  show_download_intro_and_wait || return $?
+  selected="$(jobs_fzf_choose '选择用途' root '只拉取（默认，不暂存、不提交、不推送）' '维护子模块（使用本仓清单及原提交开关）')" || picker_result=$?
   (( picker_result == 0 )) || return "$picker_result"
   case "$selected" in
     '只拉取（默认，不暂存、不提交、不推送）') DOWNLOAD_OPERATION_MODE=readonly ;;
@@ -4747,11 +4770,23 @@ show_script_intro_and_wait() {
 # 用 AppleScript argv 和 shell 引号传递路径，启动器不执行 Git 业务。
 open_terminal_for_repository() {
   [[ "$#" -eq 1 && -d "$1" ]] || { print -u2 -r -- 'SourceTree 必须传入一个有效仓库目录（$REPO）。'; return 1; }
-  /usr/bin/osascript - "$SCRIPT_PATH" "${1:A}" <<'APPLESCRIPT'
+  # 新终端自行判断颜色能力，保留子进程退出码，不退出交互 Shell。
+  local exit_report='
+    if [[ -t 1 && -n ${TERM:-} && $TERM != dumb && -z ${NO_COLOR+x} && ${PLAIN_OUTPUT:-0} != 1 && ${IS_SOURCETREE_RUNTIME:-0} != 1 ]] &&
+        ! /usr/bin/env | LC_ALL=C /usr/bin/grep -iE "^(SOURCETREE|SOURCE_TREE)" >/dev/null; then
+      local tone=31
+      [[ $1 == 0 ]] && tone=32
+      printf "\n只拉取结束，退出码：\033[1;%sm%s\033[0m\n" "$tone" "$1"
+    else
+      printf "\n只拉取结束，退出码：%s\n" "$1"
+    fi
+    exit "$1"
+  '
+  /usr/bin/osascript - "$SCRIPT_PATH" "${1:A}" "$exit_report" <<'APPLESCRIPT'
 on run argv
   set scriptPath to item 1 of argv
   set repositoryPath to item 2 of argv
-  set shellCommand to "/bin/zsh " & quoted form of scriptPath & " --terminal-run " & quoted form of repositoryPath & "; jobs_pull_result=$?; printf '\n只拉取结束，退出码：%s\n' \"$jobs_pull_result\""
+  set shellCommand to "/bin/zsh " & quoted form of scriptPath & " --terminal-run " & quoted form of repositoryPath & "; /bin/zsh -f -c " & quoted form of item 3 of argv & " jobs-status \"$?\""
   tell application "Terminal"
     activate
     do script shellCommand

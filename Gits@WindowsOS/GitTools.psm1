@@ -219,10 +219,11 @@ function Select-JobsFzfItems {
     foreach ($key in $environment.Keys) { if ([string]$key -match '^(?i:SOURCE_?TREE)') { throw 'Sourcetree 动作进程不能等待菜单；请按已声明的终端入口或明确参数执行。' } }
     $fzf = Ensure-JobsFzf
     $selected = New-Object 'Collections.Generic.HashSet[int]'
-    $query = ''; $position = 1
+    $query = ''; $position = 1 + [int]$Child.IsPresent + 3 * [int]$Multiple.IsPresent
     if ($null -ne $State) {
         if ($State.ContainsKey('Query')) { $query = [string]$State.Query }
         if ($State.ContainsKey('Position')) { $position = [Math]::Max(1, [int]$State.Position) }
+        if ($query) { $position = 1 } elseif ($Child -and $position -eq 1) { $position = 2 }
         if ($State.ContainsKey('Checked')) {
             foreach ($savedIndex in @($State.Checked)) {
                 if ([int]$savedIndex -ge 0 -and [int]$savedIndex -lt $Items.Count) { [void]$selected.Add([int]$savedIndex) }
@@ -231,7 +232,6 @@ function Select-JobsFzfItems {
     }
     while ($true) {
         $rows = New-Object 'Collections.Generic.List[string]'
-        $rows.Add("C`t× 取消本轮")
         if ($Child) { $rows.Add("B`t← 返回上一层") }
         if ($Multiple) {
             $rows.Add("K`t确认已勾选（$($selected.Count) 项）")
@@ -243,7 +243,7 @@ function Select-JobsFzfItems {
             if ($Multiple) { $display = $(if ($selected.Contains($index)) { '[✓] ' } else { '[ ] ' }) + $display }
             $rows.Add("D$index`t$display")
         }
-        $navigation = if ($Child) { '← 返回上一层' } else { '← 取消' }
+        $navigation = if ($Child) { '← 返回上一层' } else { '← 返回自述' }
         $header = if ($Multiple) { "↑/↓ 或 Tab 导航；回车勾选/取消，空格确认；$navigation；操作行回车执行；Esc / Ctrl+C 取消" } else { "↑/↓ 或 Tab 导航；回车确认；$navigation；Esc / Ctrl+C 取消" }
         $position = [Math]::Min($position, $rows.Count)
         $arguments = @('--no-multi', '--sync', '--layout=reverse', '--height=60%', '--border', '--delimiter', "`t", '--with-nth=2..', '--print-query', '--expect=left,shift-left,alt-left,ctrl-left,alt-shift-left,ctrl-shift-left,ctrl-alt-left,ctrl-alt-shift-left,space,enter', ('--bind=up:up,down:down,tab:down,shift-tab:up,start:pos(' + $position + ')'), ('--prompt=' + $Title + ' > '), ('--header=' + $header), ('--query=' + $query))
@@ -255,7 +255,17 @@ function Select-JobsFzfItems {
         if ($null -ne $State) { $State.Query = $query; $State.Checked = @($selected) }
         if ($key -cmatch '^(?:left|shift-left|alt-left|ctrl-left|alt-shift-left|ctrl-shift-left|ctrl-alt-left|ctrl-alt-shift-left)$') {
             if (-not [Console]::IsInputRedirected) { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
-            return [pscustomobject]@{ Action = $(if ($Child) { 'back' } else { 'cancel' }); Items = @() }
+            if ($Child) { return [pscustomobject]@{ Action = 'back'; Items = @() } }
+            if ([Console]::IsInputRedirected) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
+            $intro = Get-Variable -Name jobsMenuIntro -ValueOnly -ErrorAction SilentlyContinue
+            if (-not $intro) { $intro = $Title }
+            Write-JobsEnterChoiceText $intro -ForegroundColor Green
+            do {
+                Write-JobsEnterChoiceText '按回车继续，Ctrl+C 取消：' -NoNewline -Question
+                $answer = [Console]::ReadLine()
+                if ($null -eq $answer) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
+            } while ($answer.Length -ne 0)
+            continue
         }
         if ($result.Code -in @(1, 130)) { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($result.Code -ne 0) { throw ('fzf 选择失败，退出码：' + $result.Code) }
@@ -264,7 +274,6 @@ function Select-JobsFzfItems {
         $position = $rows.IndexOf($record) + 1
         if ($null -ne $State) { $State.Position = $position }
         $tag = ($record -split "`t", 2)[0]
-        if ($tag -ceq 'C') { return [pscustomobject]@{ Action = 'cancel'; Items = @() } }
         if ($tag -ceq 'B') { return [pscustomobject]@{ Action = 'back'; Items = @() } }
         if ($Multiple) {
             if ($tag -ceq 'K' -or $key -ceq 'space') {
@@ -558,7 +567,7 @@ function Select-JobsItem {
     $errorValue.Data['JobsPickerAction'] = $result.Action
     throw $errorValue
 }
-# 复选只返回明确勾选项；全选/清空/取消行不进入 Git 路径列表。
+# 复选只返回明确勾选项；全选/清空行不进入 Git 路径列表。
 function Select-JobsMultipleItems {
     param([string]$Title, [object[]]$Items, [switch]$Child, [hashtable]$State = $null)
     $result = Select-JobsFzfItems $Title $Items -Multiple -Child:$Child -State $State
@@ -843,7 +852,7 @@ function Invoke-JobsDownload {
     $mode='只拉取已有登记（默认）';$selected=@();$modeState=@{};$selectionState=@{};$depthState=@{};$lastMode=''
     if(-not $script:DryRun){
         while($true){
-            $choice=Select-JobsFzfItems '同步用途（默认取消）' @('只拉取已有登记（默认）','维护：配置清单全部','维护：目前已有的','维护：选择指定子模块','维护：添加一个地址') -State $modeState
+            $choice=Select-JobsFzfItems '同步用途' @('只拉取已有登记（默认）','维护：配置清单全部','维护：目前已有的','维护：选择指定子模块','维护：添加一个地址') -State $modeState
             if($choice.Action -cne 'selected'){return};$mode=[string]$choice.Items[0]
             if($mode -cne $lastMode){$selectionState=@{};$depthState=@{};$selected=@();$lastMode=$mode}
             if($mode -notlike '维护*'){break}
@@ -859,7 +868,7 @@ function Invoke-JobsDownload {
                     $selected=@(Get-JobsModules $Repository|Where-Object{Test-Path -LiteralPath (Join-Path (Join-Path $Repository $_.Path) '.git')}|ForEach-Object{$_.Path})
                     if($selected.Count -eq 0){Write-JobsLog '没有已初始化子仓，无需更新。';$returnToRoot=$true;break}
                 }
-                $depth=Select-JobsFzfItems '选择同步层级（默认取消）' @('向下递归同步','仅直属子模块') -Child -State $depthState
+                $depth=Select-JobsFzfItems '选择同步层级' @('向下递归同步','仅直属子模块') -Child -State $depthState
                 if($depth.Action -ceq 'back'){
                     if($mode -like '*选择指定子模块'){continue};$returnToRoot=$true;break
                 }
@@ -923,7 +932,7 @@ function Invoke-JobsReset {
     if((Invoke-JobsGit $Repository @('diff','--cached','--name-only') -Quiet).Text){throw '暂存区有改动，请先处理后回退。'}
     $sourceState=@{};$targetState=@{};$modeState=@{};$previousSource=''
     while($true){
-        $choice=Select-JobsFzfItems '回退来源（默认取消）' @('上一提交','tag','reflog') -State $sourceState
+        $choice=Select-JobsFzfItems '回退来源' @('上一提交','tag','reflog') -State $sourceState
         if($choice.Action -cne 'selected'){return};$source=[string]$choice.Items[0]
         if($source -cne $previousSource){$targetState=@{};$modeState=@{};$previousSource=$source}
         $returnToSource=$false
@@ -940,7 +949,7 @@ function Invoke-JobsReset {
                 $target=[string]$item.Items[0];if($source -ceq 'reflog'){$target=($target -split ' ')[0]}
             }
             $sha=(Invoke-JobsGit $Repository @('rev-parse','--verify',($target+'^{commit}')) -Quiet).Text
-            $mode=Select-JobsFzfItems '回退方式（默认取消）' @('soft（保留工作区和索引）','hard（丢弃工作区和索引）') -Child -State $modeState
+            $mode=Select-JobsFzfItems '回退方式' @('soft（保留工作区和索引）','hard（丢弃工作区和索引）') -Child -State $modeState
             if($mode.Action -ceq 'back'){if($targetCount -gt 1){continue};$returnToSource=$true;break}
             if($mode.Action -cne 'selected'){return}
             $mode=[string]$mode.Items[0]
@@ -1009,10 +1018,10 @@ function Invoke-JobsForkPoint {
     $branches=@((Invoke-JobsGit $Repository @('for-each-ref','--format=%(refname)','refs/heads','refs/remotes') -Quiet).Lines)
     $leftState=@{};$rightState=@{};$oldLeft=''
     while($true){
-        $choice=Select-JobsFzfItems '基线分支（默认取消）' $branches -State $leftState
+        $choice=Select-JobsFzfItems '基线分支' $branches -State $leftState
         if($choice.Action -cne 'selected'){return};$left=[string]$choice.Items[0]
         if($oldLeft -cne $left){$rightState=@{};$oldLeft=$left}
-        $choice=Select-JobsFzfItems '目标分支（默认取消）' $branches -Child:($branches.Count -gt 1) -State $rightState
+        $choice=Select-JobsFzfItems '目标分支' $branches -Child:($branches.Count -gt 1) -State $rightState
         if($choice.Action -ceq 'back'){continue};if($choice.Action -cne 'selected'){return};$right=[string]$choice.Items[0];break
     }
     $point=Invoke-JobsGit $Repository @('merge-base','--fork-point',$left,$right) -AllowFailure -Quiet
@@ -1102,6 +1111,7 @@ function Invoke-JobsSshProcess {
 }
 # 只为 SSH 入口检查 fzf，避免改变其它业务的选择器及依赖。
 function Select-JobsSshAction {
+    param([switch]$EmailMismatch)
     $command=Get-Command fzf -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $command) { throw '缺少 fzf。请先运行 winget install --id junegunn.fzf -e，重新打开终端后再试；官方来源：https://github.com/junegunn/fzf/releases' }
     $version=Invoke-JobsSshProcess $command.Source @('--version')
@@ -1120,10 +1130,17 @@ function Select-JobsSshAction {
         $env:FZF_DEFAULT_OPTS_FILE=''
         $OutputEncoding=New-Object Text.UTF8Encoding($false)
         [Console]::OutputEncoding=New-Object Text.UTF8Encoding($false)
-        Write-JobsEnterChoiceText 'ED25519（推荐）：现代算法，密钥更短，签名通常更快，适合新环境。' -ForegroundColor Cyan
-        Write-JobsEnterChoiceText 'RSA 4096：用于不支持 ED25519 的旧系统。' -ForegroundColor Cyan
-        $rows=@('ED25519（推荐）','RSA 4096','打开 GitHub 公钥网页','打开 GitHub Token 网页','打开本机密钥文件夹','取消本轮')
-        $selected=@($rows | & $command.Source '--height=50%' '--layout=reverse' '--border' '--no-sort' '--header=方向键 / Tab 选择；Enter 确认；Esc 取消' '--prompt=密钥算法 > ' '--bind=tab:down,btab:up,esc:abort')
+        $options=@('--height=50%','--layout=reverse','--border','--no-sort','--expect=left','--bind=up:up,down:down,tab:down,btab:up,esc:abort,ctrl-c:abort')
+        if ($EmailMismatch) {
+            $rows=@('← 返回邮箱输入','同步更新邮箱','重新生成密钥（保留原密钥）')
+            $options+=@('--sync','--bind=load:pos(2)','--prompt=邮箱不一致 > ','--header=方向键 / Tab 选择；Enter 确认；← 返回邮箱；Esc / Ctrl+C 取消')
+        } else {
+            Write-JobsEnterChoiceText 'ED25519（推荐）：现代算法，密钥更短，签名通常更快，适合新环境。' -ForegroundColor Cyan
+            Write-JobsEnterChoiceText 'RSA 4096：用于不支持 ED25519 的旧系统。' -ForegroundColor Cyan
+            $rows=@('ED25519（推荐）','RSA 4096','打开 GitHub 公钥网页','打开 GitHub Token 网页','打开本机密钥文件夹')
+            $options+=@('--prompt=密钥算法 > ','--header=方向键 / Tab 选择；Enter 确认；← 返回自述；Esc / Ctrl+C 取消')
+        }
+        $selected=@($rows | & $command.Source @options)
         $code=$LASTEXITCODE
     } finally {
         [Environment]::SetEnvironmentVariable('FZF_DEFAULT_OPTS',$savedOptions,'Process')
@@ -1131,9 +1148,15 @@ function Select-JobsSshAction {
         $OutputEncoding=$savedOutputEncoding
         [Console]::OutputEncoding=$savedConsoleEncoding
     }
-    if ($code -eq 130 -or $code -eq 1 -or ($selected.Count -eq 1 -and $selected[0] -ceq '取消本轮')) { throw '用户已取消，未配置密钥。' }
+    if ($code -in @(0,1) -and $selected.Count -and $selected[0] -ceq 'left') { return 'Back' }
+    if ($selected.Count -eq 2 -and $selected[0] -ceq '') { $selected = @($selected[1]) }
+    if ($code -eq 130 -or $code -eq 1) {
+        if ($EmailMismatch) { return 'Cancel' }
+        throw '用户已取消，未配置密钥。'
+    }
     if ($code -ne 0) { throw "fzf 失败（$code），未配置密钥。" }
-    if ($selected.Count -ne 1 -or $selected[0] -cnotin @('ED25519（推荐）','RSA 4096','打开 GitHub 公钥网页','打开 GitHub Token 网页','打开本机密钥文件夹')) { throw 'fzf 返回空选或无效结果，未配置密钥。' }
+    if ($selected.Count -ne 1 -or $selected[0] -cnotin $rows) { throw 'fzf 返回空选或无效结果，未配置密钥。' }
+    if ($EmailMismatch -and $selected[0] -ceq $rows[0]) { return 'Back' }
     return $selected[0]
 }
 # 辅助入口执行后返回根菜单，只有实际算法选择才进入密钥业务。
@@ -1141,6 +1164,7 @@ function Select-JobsSshAlgorithm {
     while ($true) {
         $action=Select-JobsSshAction
         switch -CaseSensitive ($action) {
+            'Back' { [void](Confirm-JobsSshCliIntro) }
             'ED25519（推荐）' { return 'ed25519' }
             'RSA 4096' { return 'rsa' }
             '打开 GitHub 公钥网页' { Start-Process 'https://github.com/settings/ssh/new' }
@@ -1162,26 +1186,73 @@ function Test-JobsSshRegularPath {
         if ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "SSH 路径是重解析点，已停止：$Path" }
     }
 }
-# 同邮箱、同算法且空口令可验证的密钥才复用，已有其它文件一律保留。
-function Find-JobsSshKey {
-    param([string]$Folder,[string]$Algorithm,[string]$Email)
-    if (-not (Test-Path -LiteralPath $Folder)) { return '' }
-    foreach ($publicFile in @(Get-ChildItem -LiteralPath $Folder -Filter 'id*personal*.pub' -File | Sort-Object Name)) {
-        $key=$publicFile.FullName.Substring(0,$publicFile.FullName.Length-4)
-        if (-not (Test-Path -LiteralPath $key -PathType Leaf)) { continue }
-        Test-JobsSshRegularPath $key
-        Test-JobsSshRegularPath $publicFile.FullName
-        $public=[IO.File]::ReadAllText($publicFile.FullName).Trim()
-        $parts=@($public -split '\s+',3)
-        $expectedType='ssh-ed25519'; if ($Algorithm -eq 'rsa') { $expectedType='ssh-rsa' }
-        if ($parts.Count -ne 3 -or $parts[0] -cne $expectedType -or $parts[2] -cne $Email) { continue }
-        $fingerprint=Invoke-JobsSshProcess 'ssh-keygen' @('-lf',$publicFile.FullName)
-        if ($fingerprint.Code -ne 0 -or ($Algorithm -eq 'rsa' -and $fingerprint.Text -notmatch '^4096\s')) { continue }
-        $derived=Invoke-JobsSshProcess 'ssh-keygen' @('-y','-P','','-f',$key)
-        if ($derived.Code -ne 0) { continue }
-        $derivedParts=@($derived.Text.Trim() -split '\s+')
-        if ($derivedParts.Count -ge 2 -and $derivedParts[0] -ceq $parts[0] -and $derivedParts[1] -ceq $parts[1]) { return $key }
+# 仅解析一行 OpenSSH 公钥，保留完整备注供精确比较。
+function ConvertFrom-JobsSshPublicLine {
+    param([string]$Line)
+    $line=$Line.TrimEnd([char[]]"`r`n")
+    if ($line -cnotmatch '^(ssh-ed25519|ssh-rsa)[ \t]+([A-Za-z0-9+/]+={0,2})(?:[ \t]+([^\r\n]*))?$') { return }
+    return [pscustomobject]@{Type=$Matches[1]; Identity=($Matches[1]+' '+$Matches[2]); Comment=[string]$Matches[3]}
+}
+# 只信任实际公钥类型、位数和私钥派生结果；旧版工具未返回的备注不能当作已匹配。
+function Get-JobsSshPair {
+    param([string]$Key,[ValidateSet('ed25519','rsa')][string]$Algorithm)
+    Test-JobsSshRegularPath ($Key+'.pub')
+    $public=ConvertFrom-JobsSshPublicLine ([IO.File]::ReadAllText($Key+'.pub'))
+    if (-not $public) { throw "无法识别单行公钥：$Key.pub" }
+    if ($public.Type -cne ('ssh-'+$Algorithm)) { return }
+    $fingerprint=Invoke-JobsSshProcess 'ssh-keygen' @('-l','-E','sha256','-f',($Key+'.pub'))
+    if ($fingerprint.Code -ne 0 -or $fingerprint.Text -cnotmatch '^(\d+)\s+(SHA256:[A-Za-z0-9+/]+)\s') { throw "无法核对公钥指纹：$Key.pub" }
+    $sha=$Matches[2]
+    if ($Algorithm -eq 'rsa' -and $Matches[1] -ne '4096') { return }
+    Test-JobsSshRegularPath $Key
+    $derived=Invoke-JobsSshProcess 'ssh-keygen' @('-y','-P','','-f',$Key)
+    if ($derived.Code -ne 0) { throw "无法以空口令验证个人私钥，已停止：$Key" }
+    $private=ConvertFrom-JobsSshPublicLine $derived.Text
+    if (-not $private -or $private.Identity -cne $public.Identity) { throw "公私钥不配对，已停止：$Key" }
+    return [pscustomobject]@{
+        Key=$Key; Algorithm=$Algorithm; Identity=$public.Identity; Fingerprint=$sha
+        PublicComment=$public.Comment; PrivateComment=$private.Comment
     }
+}
+# 只读取本工具托管块中的当前身份，用来排列多个同算法候选，不据此打开任意文件。
+function Get-JobsSshPreferredPath {
+    param([string]$Folder)
+    $config=Join-Path $Folder 'config'
+    Test-JobsSshRegularPath $config
+    if (-not [IO.File]::Exists($config)) { return '' }
+    $text=[IO.File]::ReadAllText($config)
+    if ($text -cmatch '(?ms)^# BEGIN JOBS PERSONAL SSH\r?\n(.*?)^# END JOBS PERSONAL SSH\r?$' -and
+        $Matches[1] -match '(?m)^[ \t]*IdentityFile[ \t]+"([^"\r\n]+)"[ \t]*\r?$') {
+        return $Matches[1].Replace('%%','%').Replace('\','/').Replace('~/.ssh/',$Folder.Replace('\','/')+'/')
+    }
+    return ''
+}
+# 仅处理本工具两种命名、摘要后缀与历史 id_rsa_personal。实际算法看公钥，不信文件名。
+function Find-JobsSshKey {
+    param([string]$Folder,[ValidateSet('ed25519','rsa')][string]$Algorithm,[string]$Email,[switch]$Details)
+    Test-JobsSshRegularPath $Folder
+    if (-not [IO.Directory]::Exists($Folder)) { return }
+    $preferred=Get-JobsSshPreferredPath $Folder
+    $best=$null
+    $bestRank=100
+    $failure=''
+    $pattern='^id_(?:ed25519|rsa)_personal(?:_(?:[0-9a-f]{12}(?:_[1-9][0-9]*)?|(?:[0-9a-f]{10}|[0-9]{1,10})_[1-9][0-9]*))?\.pub$'
+    foreach ($file in @(Get-ChildItem -LiteralPath $Folder -Filter 'id_*_personal*.pub' -File -Force -ErrorAction Stop | Sort-Object Name)) {
+        if ($file.Name -cnotmatch $pattern) { continue }
+        $key=$file.FullName.Substring(0,$file.FullName.Length-4)
+        try { $pair=Get-JobsSshPair $key $Algorithm }
+        catch { $failure=$_.Exception.Message; continue }
+        if (-not $pair) { continue }
+        $rank=2
+        if ($key.Replace('\','/') -ieq $preferred) { $rank=0 }
+        elseif ($file.Name -ceq ('id_'+$Algorithm+'_personal.pub')) { $rank=1 }
+        if ($pair.PublicComment -cne $Email) { $rank+=4 }
+        if ($pair.PrivateComment -cne $Email) { $rank+=4 }
+        if ($rank -lt $bestRank) { $best=$pair; $bestRank=$rank }
+    }
+    if (-not $best -and $failure) { throw $failure }
+    if ($Details) { return $best }
+    if ($best -and $bestRank -lt 4) { return $best.Key }
     return ''
 }
 # 新私钥只给当前 Windows 用户访问权限，不修改已有密钥的 ACL。
@@ -1205,11 +1276,34 @@ function New-JobsSshKey {
         $key=$base+'_'+$suffix
         if ($index -gt 1) { $key+='_'+$index }
     }
-    $arguments=@('-q','-t',$Algorithm,'-C',$Email,'-f',$key,'-N','')
-    if ($Algorithm -eq 'rsa') { $arguments+=@('-b','4096') }
-    $result=Invoke-JobsSshProcess 'ssh-keygen' $arguments
-    if ($result.Code -ne 0 -or -not (Test-Path -LiteralPath $key -PathType Leaf) -or -not (Test-Path -LiteralPath ($key+'.pub') -PathType Leaf)) { throw "ssh-keygen 未完成；未覆盖已有密钥。目标：$key" }
-    Protect-JobsSshPrivateKey $key
+    # 在受保护的临时目录生成，发布时两个目标都必须未被占用。
+    $work=Join-Path $Folder ('.jobs-ssh-'+[guid]::NewGuid().ToString('N'))
+    $fresh=Join-Path $work 'key'
+    [void](New-Item -ItemType Directory -Path $work -ErrorAction Stop)
+    try {
+        Protect-JobsSshWorkDirectory $work
+        $arguments=@('-q','-t',$Algorithm,'-C',$Email,'-f',$fresh,'-N','')
+        if ($Algorithm -eq 'rsa') { $arguments+=@('-b','4096') }
+        $result=Invoke-JobsSshProcess 'ssh-keygen' $arguments
+        if ($result.Code -ne 0) { throw 'ssh-keygen 未完成，现有密钥保留。' }
+        Protect-JobsSshPrivateKey $fresh
+        $newPair=Get-JobsSshPair $fresh $Algorithm
+        if (-not $newPair -or $newPair.PrivateComment -cne $Email -or $newPair.PublicComment -cne $Email) {
+            throw '新密钥备注未通过核验，请检查 OpenSSH 版本。'
+        }
+        [IO.File]::Move($fresh+'.pub',$key+'.pub')
+        try { [IO.File]::Move($fresh,$key) }
+        catch {
+            Write-JobsSshLog "目标私钥已被占用或不可写，未覆盖原件。新公钥仍在 $key.pub，请核对。"
+            throw
+        }
+    } finally {
+        try {
+            [IO.File]::Delete($fresh)
+            [IO.File]::Delete($fresh+'.pub')
+            [IO.Directory]::Delete($work)
+        } catch { Write-JobsSshLog "警告：临时目录未能清理，请检查 $work。" }
+    }
     Write-JobsSshLog "已生成个人密钥（空口令）：$key"
     return $key
 }
@@ -1247,7 +1341,7 @@ function Write-JobsSshReadme {
 | `known_hosts` | 保存已验证的远端服务器主机公钥，用于识别服务器、防止连接到冒充主机；它不是你的个人公钥清单。 |
 | `README.md` | 本说明文件，仅解释目录用途，不参与 SSH 认证。 |
 
-同算法和邮箱匹配的密钥可以复用；默认文件名已被其它密钥占用时，工具会追加邮箱摘要和必要序号，例如 `id_ed25519_personal_摘要_1`，其公钥始终为同名文件追加 `.pub`。以本轮实际文件名和 `config` 中的 IdentityFile 为准，不要根据示例改名。旧密钥、配置备份及其它账户文件也可能存在，本表不代表目录中只允许这些文件。
+同算法和邮箱匹配的个人密钥可以复用。公钥、私钥或已加载的 agent 备注与邮箱不符时，可选择保留指纹并同步备注，也可保留原文件并另建密钥。新密钥遇到同名文件时追加邮箱摘要和必要序号，例如 `id_ed25519_personal_摘要_2`，其公钥始终为同名文件追加 `.pub`。以本轮实际文件名和 `config` 中的 IdentityFile 为准，不要根据示例改名。旧密钥、配置备份及其它账户文件也可能存在，本表不代表目录中只允许这些文件。
 
 ## 二、<span id="ssh-safety">公私钥区别与安全保管</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
@@ -1313,15 +1407,231 @@ function Set-JobsSshConfiguration {
     [IO.File]::WriteAllText($config,$updated,(New-Object Text.UTF8Encoding($false)))
     Write-JobsSshLog "已配置 github.com / github-personal 的 IdentityFile：$Key"
 }
-# 优先复用已运行的 agent；不提权、不更改系统服务启动类型。
+# agent 只按这把公钥的完整类型、数据和 SHA256 指纹识别，忽略其它身份及证书。
+function Get-JobsSshAgentState {
+    param($Pair)
+    $state=[pscustomobject]@{Available=$false; Loaded=$false; Comment=''}
+    if (-not (Get-Command ssh-add -CommandType Application -ErrorAction SilentlyContinue)) { return $state }
+    $list=Invoke-JobsSshProcess 'ssh-add' @('-L')
+    if ($list.Code -eq 2 -or ($list.Code -eq 1 -and $list.Error -match 'Error connecting to agent|Could not open a connection')) { return $state }
+    $state.Available=$true
+    if ($list.Code -eq 1 -and ($list.Text+$list.Error) -match 'agent has no identities') { return $state }
+    if ($list.Code -ne 0) { throw '无法确认 ssh-agent 的身份列表，未把查询失败当作没有密钥。' }
+    foreach ($line in ($list.Text -split '[\r\n]+')) {
+        $entry=ConvertFrom-JobsSshPublicLine $line
+        if (-not $entry -or $entry.Identity -cne $Pair.Identity) { continue }
+        $fingerprints=Invoke-JobsSshProcess 'ssh-add' @('-l','-E','sha256')
+        $pattern='(?m)^\d+[ \t]+'+[regex]::Escape($Pair.Fingerprint)+'[ \t]+'
+        if ($fingerprints.Code -ne 0 -or $fingerprints.Text -cnotmatch $pattern) { throw 'ssh-agent 的公钥与指纹清单不一致，已停止。' }
+        $state.Loaded=$true
+        $state.Comment=$entry.Comment
+        break
+    }
+    return $state
+}
+# 只重载已确认的单个身份，不清空 agent，不改变 Windows 服务设置。
 function Add-JobsSshAgentKey {
+    param([string]$Key,$Pair,[string]$Email,$Before,[switch]$Refresh)
+    if (-not $Before.Available) {
+        Write-JobsSshLog '待完成：ssh-agent 不可用或缺少 ssh-add，未加载或核验缓存。已核对本地密钥，OpenSSH 可直接使用 IdentityFile。'
+        return $false
+    }
+    $current=Get-JobsSshAgentState $Pair
+    if (-not $current.Available) { throw 'ssh-agent 在配置过程中断开，未能完成缓存核验。' }
+    if ($current.Loaded -and $current.Comment -ceq $Email) {
+        Write-JobsSshLog "ssh-agent 已匹配本次邮箱和指纹 $($Pair.Fingerprint)。"
+        return $true
+    }
+    if ($current.Loaded) {
+        if (-not $Refresh -or -not $Before.Loaded -or $current.Comment -cne $Before.Comment) {
+            throw 'ssh-agent 身份已变化，请重新核对本次密钥。'
+        }
+        $removed=Invoke-JobsSshProcess 'ssh-add' @('-k','-d',($Key+'.pub'))
+        if ($removed.Code -ne 0) { throw 'ssh-agent 拒绝移除本次密钥的旧缓存。' }
+    }
+    $added=Invoke-JobsSshProcess 'ssh-add' @('-k',$Key)
+    if ($added.Code -ne 0) { throw 'ssh-agent 未能加载本次密钥。' }
+    $after=Get-JobsSshAgentState $Pair
+    if (-not $after.Loaded -or $after.Comment -cne $Email) { throw 'ssh-agent 重读的备注或指纹未通过核验。' }
+    Write-JobsSshLog "ssh-agent 已加载并核对本次邮箱和指纹 $($Pair.Fingerprint)。"
+    return $true
+}
+# 同步失败时只恢复刚才操作的身份，不覆盖操作期间由其它程序改过的备注。
+function Restore-JobsSshAgentKey {
+    param($Pair,$Before,[string]$Email,[string]$Backup)
+    $current=Get-JobsSshAgentState $Pair
+    if (-not $current.Available) { throw 'agent 已断开' }
+    if ($current.Loaded -eq $Before.Loaded -and $current.Comment -ceq $Before.Comment) { return }
+    if ($current.Loaded) {
+        if ($current.Comment -cne $Email) { throw 'agent 备注已变化' }
+        $removed=Invoke-JobsSshProcess 'ssh-add' @('-k','-d',($Pair.Key+'.pub'))
+        if ($removed.Code -ne 0) { throw '无法撤回本次加载' }
+    }
+    if ($Before.Loaded) {
+        $restoreKey=$Pair.Key
+        # 旧缓存有可能与原文件的备注本来就不同，恢复时也不能改写原文件。
+        if ($Before.Comment -cne $Pair.PrivateComment -and $Before.Comment -match '^[^\s@\p{Cc}\p{Cf}]+@[^\s@\p{Cc}\p{Cf}]+$') {
+            $restoreKey=$Backup+'.agent'
+            [IO.File]::Copy($Backup,$restoreKey)
+            $change=Invoke-JobsSshProcess 'ssh-keygen' @('-q','-c','-P','','-C',$Before.Comment,'-f',$restoreKey)
+            if ($change.Code -ne 0) { $restoreKey=$Pair.Key }
+        }
+        $restored=Invoke-JobsSshProcess 'ssh-add' @('-k',$restoreKey)
+        if ($restored.Code -ne 0) { throw '无法恢复原身份' }
+    }
+    $check=Get-JobsSshAgentState $Pair
+    if (-not $check.Available -or $check.Loaded -ne $Before.Loaded -or $check.Comment -cne $Before.Comment) { throw '无法验证 agent 恢复结果' }
+}
+# 只允许同步当前密钥及成对的 Sourcetree 硬链接，避免修改其它路径共享的文件。
+function Assert-JobsSshKeyLinks {
     param([string]$Key)
+    Initialize-JobsSshFileLinkApi
+    $count=[Jobs.SshFileLinks]::LinkCount($Key)
+    if ($count -ne [Jobs.SshFileLinks]::LinkCount($Key+'.pub')) { throw '公私钥硬链接数不一致，已停止。' }
+    if ($count -eq 1) { return }
+    $folder=Split-Path -Parent $Key
+    $privateId=Get-JobsSshFileIdentity $Key
+    $publicId=Get-JobsSshFileIdentity ($Key+'.pub')
+    $known=1
+    foreach ($alias in @(Get-ChildItem -LiteralPath $folder -Filter '*-GitHub.pub' -File -Force)) {
+        if ($alias.Name -cnotmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,38}-GitHub\.pub$' -or ($alias.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+        if ((Get-JobsSshFileIdentity $alias.FullName) -cne $publicId) { continue }
+        $other=$alias.FullName.Substring(0,$alias.FullName.Length-4)
+        if ((Get-JobsSshFileIdentity $other) -ceq $privateId) { $known++ }
+    }
+    if ($known -ne $count) { throw '发现其它硬链接，未授权修改共享文件。' }
+}
+# 副本落盘前先将临时目录及继承权限限定为当前用户。
+function Protect-JobsSshWorkDirectory {
+    param([string]$Folder)
+    $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $acl=Invoke-JobsSshProcess 'icacls.exe' @($Folder,'/inheritance:r','/grant:r',('*'+$sid+':(OI)(CI)(F)'))
+    if ($acl.Code -ne 0) { throw '无法保护临时密钥目录，未写入密钥。' }
+}
+# 验证暂存或写回结果仍是原公钥且两个备注均已更新。
+function Assert-JobsSshPairEmail {
+    param($Original,[string]$Key,[string]$Email)
+    $pair=Get-JobsSshPair $Key $Original.Algorithm
+    if (-not $pair -or $pair.Identity -cne $Original.Identity -or $pair.Fingerprint -cne $Original.Fingerprint -or
+        $pair.PublicComment -cne $Email -or $pair.PrivateComment -cne $Email) {
+        throw '公私钥备注或 SHA256 指纹未通过核验，请检查 OpenSSH 是否支持私钥备注读写。'
+    }
+}
+# 在两个文件均独占打开且仍匹配预期快照时原位更新，保留原 ACL 和 Sourcetree 文件身份。
+function Set-JobsSshPairContents {
+    param([string]$Key,[string]$Expected,[string]$Source)
+    Assert-JobsSshKeyLinks $Key
+    $handles=@()
+    $hash=[Security.Cryptography.SHA256]::Create()
     try {
-        $result=Invoke-JobsSshProcess 'ssh-add' @($Key)
-        if ($result.Code -eq 0) { Write-JobsSshLog '已加载本次密钥到 ssh-agent。'; return $true }
-        Write-JobsSshLog '提示：ssh-agent 当前不可用，未加载密钥；OpenSSH 仍可通过已配置的 IdentityFile 直接使用空口令私钥。'
-    } catch { Write-JobsSshLog '提示：未能调用 ssh-add，agent 加载未完成；IdentityFile 配置已保留。' }
-    return $false
+        foreach ($extension in @('','.pub')) {
+            $path=$Key+$extension
+            Test-JobsSshRegularPath $path
+            $file=[IO.File]::Open($path,'Open','ReadWrite','None')
+            $handles+=@{File=$file;Extension=$extension}
+            $actual=[BitConverter]::ToString($hash.ComputeHash($file)).Replace('-','')
+            if ($actual -cne (Get-FileHash -LiteralPath ($Expected+$extension) -Algorithm SHA256).Hash) { throw '确认后文件发生变化，已停止写入。' }
+        }
+        $done=$false
+        try {
+            foreach ($item in $handles) {
+                $stream=[IO.File]::OpenRead($Source+$item.Extension)
+                try {
+                    $item.File.Position=0
+                    $stream.CopyTo($item.File)
+                    $item.File.SetLength($stream.Length)
+                    $item.File.Flush($true)
+                } finally { $stream.Dispose() }
+            }
+            $done=$true
+        } finally {
+            if (-not $done) {
+                foreach ($item in $handles) {
+                    $stream=[IO.File]::OpenRead($Expected+$item.Extension)
+                    try {
+                        $item.File.Position=0
+                        $stream.CopyTo($item.File)
+                        $item.File.SetLength($stream.Length)
+                        $item.File.Flush($true)
+                    } finally { $stream.Dispose() }
+                }
+            }
+        }
+    } finally {
+        foreach ($item in $handles) { $item.File.Dispose() }
+        $hash.Dispose()
+    }
+}
+# 先验证受保护的副本，再同步原文件及缓存。失败时不生成其他密钥、不继续远端登记。
+function Update-JobsSshKeyEmail {
+    param($Pair,[string]$Email,$Agent)
+    $key=$Pair.Key
+    $work=Join-Path (Split-Path -Parent $key) ('.jobs-ssh-'+[guid]::NewGuid().ToString('N'))
+    $old=Join-Path $work 'original'
+    $next=Join-Path $work 'updated'
+    $writeStarted=$false
+    $applied=$false
+    $agentStarted=$false
+    $complete=$false
+    $preserve=$false
+    [void](New-Item -ItemType Directory -Path $work -ErrorAction Stop)
+    try {
+        Protect-JobsSshWorkDirectory $work
+        foreach ($ext in @('','.pub')) {
+            Test-JobsSshRegularPath ($key+$ext)
+            [IO.File]::Copy($key+$ext,$old+$ext)
+        }
+        Protect-JobsSshPrivateKey $old
+        $original=Get-JobsSshPair $old $Pair.Algorithm
+        if (-not $original -or $original.Identity -cne $Pair.Identity -or $original.Fingerprint -cne $Pair.Fingerprint -or
+            $original.PublicComment -cne $Pair.PublicComment -or $original.PrivateComment -cne $Pair.PrivateComment) {
+            throw '显示清单后密钥或备注已变化，已停止同步。'
+        }
+        if ($Pair.PrivateComment -cne $Email -or $Pair.PublicComment -cne $Email) {
+            [IO.File]::Copy($old,$next)
+            if ($Pair.PrivateComment -cne $Email) {
+                $change=Invoke-JobsSshProcess 'ssh-keygen' @('-q','-c','-P','','-C',$Email,'-f',$next)
+                if ($change.Code -ne 0) { throw 'OpenSSH 无法更新私钥备注，原件未变更。' }
+            }
+            [IO.File]::WriteAllText($next+'.pub',$Pair.Identity+' '+$Email+"`n",(New-Object Text.UTF8Encoding($false)))
+            Assert-JobsSshPairEmail $Pair $next $Email
+            $writeStarted=$true
+            Set-JobsSshPairContents $key $old $next
+            $applied=$true
+        }
+        Assert-JobsSshPairEmail $Pair $key $Email
+        $agentStarted=$Agent.Available
+        $loaded=Add-JobsSshAgentKey $key $Pair $Email $Agent -Refresh
+        $complete=$true
+        Write-JobsSshLog "本地公私钥邮箱已同步，原指纹保持 $($Pair.Fingerprint)。"
+        return $loaded
+    } finally {
+        if (-not $complete) {
+            if ($applied) {
+                try { Set-JobsSshPairContents $key $next $old }
+                catch { $preserve=$true }
+            }
+            if ($writeStarted) {
+                try {
+                    foreach ($ext in @('','.pub')) {
+                        Test-JobsSshRegularPath ($key+$ext)
+                        if ((Get-FileHash -LiteralPath ($old+$ext)).Hash -cne (Get-FileHash -LiteralPath ($key+$ext)).Hash) { $preserve=$true }
+                    }
+                } catch { $preserve=$true }
+            }
+            if ($agentStarted -and -not $preserve) {
+                try { Restore-JobsSshAgentKey $Pair $Agent $Email $old }
+                catch { Write-JobsSshLog '警告：未能核验 ssh-agent 原缓存，请手动检查该指纹的加载状态。' }
+            }
+        }
+        if ($preserve) { Write-JobsSshLog "警告：回滚未完整完成，原件备份保留在 $work，请核对后处理。" }
+        else {
+            try {
+                foreach ($path in @($old,($old+'.pub'),($old+'.agent'),($old+'.agent.pub'),$next,($next+'.pub'))) { [IO.File]::Delete($path) }
+                [IO.Directory]::Delete($work)
+            } catch { Write-JobsSshLog "警告：临时密钥目录未能清理，请检查 $work。" }
+        }
+    }
 }
 # 只分析活跃账号的结构化状态，授权响应和令牌不进入日志。
 function Get-JobsSshGithubAuthState {
@@ -1473,6 +1783,15 @@ namespace Jobs {
         [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
         private static extern bool CreateHardLink(string destination, string source, IntPtr security);
         public static string Identity(string path) {
+            uint count;
+            return Inspect(path, out count);
+        }
+        public static uint LinkCount(string path) {
+            uint count;
+            Inspect(path, out count);
+            return count;
+        }
+        private static string Inspect(string path, out uint count) {
             using (SafeFileHandle file = CreateFile(path, 0, 7, IntPtr.Zero, 3, 0x00200000, IntPtr.Zero)) {
                 if (file.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
                 FileInformation information;
@@ -1480,6 +1799,7 @@ namespace Jobs {
                     throw new Win32Exception(Marshal.GetLastWin32Error());
                 if ((information.Attributes & (0x400U | 0x10U)) != 0)
                     throw new IOException("E_SSH_LINK_REPARSE_OR_DIRECTORY");
+                count = information.Links;
                 return information.VolumeSerial.ToString("X8") + ":" + information.IndexHigh.ToString("X8") + information.IndexLow.ToString("X8");
             }
         }
@@ -1565,19 +1885,59 @@ function Test-JobsSshConnection {
     } catch { Write-JobsSshLog '待完成：SSH 连接检查无法完成或超时；本地密钥与配置已保留。'; return $false }
     finally { Remove-Item -LiteralPath $emptyConfig -Force -ErrorAction SilentlyContinue }
 }
-# 选择与输入完成后统一执行，内核不重复收集输入或确认。
+# 邮箱不一致时显示明确目标和指纹，隐藏控制字符，左键退回邮箱。
+function Select-JobsSshEmailAction {
+    param($Pair,[string]$Email,$Agent)
+    $cache='未加载本次密钥'
+    if (-not $Agent.Available) { $cache='不可用，仅可核验本地文件' }
+    elseif ($Agent.Loaded) { $cache=$Agent.Comment }
+    Write-JobsEnterChoiceText "个人密钥：$($Pair.Key)" -ForegroundColor Green
+    Write-JobsEnterChoiceText "算法：$($Pair.Algorithm)　指纹：$($Pair.Fingerprint)" -ForegroundColor Green
+    foreach ($line in @("公钥备注：$($Pair.PublicComment)","私钥备注：$($Pair.PrivateComment)","ssh-agent：$cache","目标邮箱：$Email")) {
+        Write-JobsEnterChoiceText ($line -replace '[\p{Cc}\p{Cf}]','?') -ForegroundColor Yellow
+    }
+    Write-JobsEnterChoiceText '同步只改本次公私钥的备注并核对可用的 agent。重新生成会保留原密钥文件并切换托管配置。' -ForegroundColor Yellow
+    return Select-JobsSshAction -EmailMismatch
+}
+# 使用算法和邮箱确定已有身份。取消或返回不触发生成、配置写入或联网。
 function Invoke-JobsSshSetup {
     param([string]$Email,[ValidateSet('ed25519','rsa')][string]$Algorithm)
     foreach ($program in @('ssh-keygen','ssh','icacls.exe')) { [void](Get-Command $program -CommandType Application -ErrorAction Stop) }
     $email=$Email.Trim()
-    if (-not $email -or $email -notmatch '^[^\s@]+@[^\s@]+\.[^\s@]+$') { throw '请输入有效个人邮箱。' }
+    if (-not $email -or $email -match '[\p{Cc}\p{Cf}]' -or $email -notmatch '^[^\s@]+@[^\s@]+\.[^\s@]+$') { throw '请输入有效个人邮箱。' }
     $folder=Join-Path ([Environment]::GetFolderPath('UserProfile')) '.ssh'
     Test-JobsSshRegularPath $folder
-    $key=Find-JobsSshKey $folder $Algorithm $email
-    if ($key) { Write-JobsSshLog "复用匹配邮箱及算法的个人密钥：$key" } else { $key=New-JobsSshKey $folder $Algorithm $email }
+    $pair=Find-JobsSshKey $folder $Algorithm $email -Details
+    $sync=$false
+    if ($pair) {
+        $agent=Get-JobsSshAgentState $pair
+        if ($pair.PublicComment -cne $email -or $pair.PrivateComment -cne $email -or ($agent.Loaded -and $agent.Comment -cne $email)) {
+            $choice=Select-JobsSshEmailAction $pair $email $agent
+            switch -CaseSensitive ($choice) {
+                'Back' { return [pscustomobject]@{Action='back'} }
+                'Cancel' { return [pscustomobject]@{Action='cancel'} }
+                '同步更新邮箱' { $sync=$true }
+                '重新生成密钥（保留原密钥）' { $pair=$null }
+                default { throw '邮箱操作无效，未修改密钥。' }
+            }
+        }
+    }
+    if (-not $pair) {
+        $key=New-JobsSshKey $folder $Algorithm $email
+        $pair=Get-JobsSshPair $key $Algorithm
+        if (-not $pair) { throw '新密钥的算法验证未通过。' }
+        $agent=Get-JobsSshAgentState $pair
+    } else {
+        $key=$pair.Key
+        if (-not $sync) { Write-JobsSshLog "复用匹配邮箱及算法的个人密钥：$key" }
+    }
+    if ($sync) { $agentLoaded=Update-JobsSshKeyEmail $pair $email $agent }
+    else {
+        Assert-JobsSshPairEmail $pair $key $email
+        $agentLoaded=Add-JobsSshAgentKey $key $pair $email $agent
+    }
     Write-JobsSshReadme $folder $key
     Set-JobsSshConfiguration $folder $key
-    $agentLoaded=Add-JobsSshAgentKey $key
     $registered=Register-JobsSshPublicKey $key $email
     $knownHostsReady=Initialize-JobsSshKnownHosts $folder
     $authenticated=$false
@@ -1585,7 +1945,7 @@ function Invoke-JobsSshSetup {
     if ($authenticated) { Add-JobsSshSourceTreeAliases $folder $key $script:SshAuthenticatedAccount }
     Write-JobsSshLog 'SourceTree：已准备 OpenSSH 配置；请在 工具 → 选项 → 一般 中使用 OpenSSH。未自动修改 SourceTree 设置，也未把 PuTTY/Pageant 标记为已配置。'
     Write-JobsSshLog "本地配置完成；agent加载=$agentLoaded；GitHub公钥登记=$registered；本次私钥认证=$authenticated；私钥：$key"
-    return [pscustomobject]@{Key=$key;AgentLoaded=$agentLoaded;Registered=$registered;Authenticated=$authenticated}
+    return [pscustomobject]@{Action='done';Key=$key;AgentLoaded=$agentLoaded;Registered=$registered;Authenticated=$authenticated}
 }
 # SSH 业务沿用公共日志，不加载窗口或事件回调。
 function Write-JobsSshLog {
@@ -1599,13 +1959,13 @@ function Start-JobsSshCliLog {
 }
 # 返回用户指定的可编辑默认邮箱，不读取或修改全局 Git 配置。
 function Get-JobsSshDefaultEmail {
-    return '295060456@qq.com'
+    return 'lg295060456@gmail.com'
 }
-# 内置自述只确认一次，任何非空输入取消后续业务。
+# 首次进入或从算法页返回时，等待空回车。
 function Confirm-JobsSshCliIntro {
     Write-JobsEnterChoiceText '==================== 私人账户 SSH 密钥配置 ====================' -ForegroundColor Green
-    Write-JobsEnterChoiceText '选择算法并填写邮箱，自动生成或复用个人密钥、配置 OpenSSH，尝试加载 agent、登记 GitHub 公钥并验证连接。' -ForegroundColor Green
-    Write-JobsEnterChoiceText '影响：当前用户 .ssh、剪贴板及匹配邮箱的 GitHub 公钥；新密钥使用空口令，现有密钥不覆盖。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '选择算法并填写邮箱。同算法的个人密钥优先复用。备注不符时，可同步更新邮箱或保留原密钥并另建。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '同步更新会核对公私钥及可用的 ssh-agent。新密钥使用空口令。后续配置 OpenSSH、复制公钥，尝试登记到匹配邮箱的 GitHub 账号并验证连接。' -ForegroundColor Green
     Write-JobsEnterChoiceText '仅在未占用时新建 .ssh/README.md 用途说明；已有同名文件、链接或目录均保留。' -ForegroundColor Green
     Write-JobsEnterChoiceText 'GitHub 严格认证通过后，以实际账号添加 Sourcetree 普通硬链接；不改原密钥名，冲突文件保留，无需管理员权限。' -ForegroundColor Green
     Write-JobsEnterChoiceText '权限、认证或 SourceTree 设置未完成时逐项说明；不自动提权、安装工具、提交或推送。按 Ctrl+C 随时取消。' -ForegroundColor Green
@@ -1671,7 +2031,7 @@ function Read-JobsSshEmail {
     $email = $inputValue.Value
     if (-not $email) { $email=$default }
     $email=$email.Trim()
-    if (-not $email -or $email -notmatch '^[^\s@]+@[^\s@]+\.[^\s@]+$') { throw '邮箱无效，未配置密钥。' }
+    if (-not $email -or $email -match '[\p{Cc}\p{Cf}]' -or $email -notmatch '^[^\s@]+@[^\s@]+\.[^\s@]+$') { throw '邮箱无效，未配置密钥。' }
     return @{ Action = 'selected'; Value = $email }
 }
 # CLI 平台检查独立封装，非 Windows 不执行真实 SSH 配置。
@@ -1679,18 +2039,22 @@ function Test-JobsSshCliEnvironment {
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw 'Windows SSH 入口需要 Windows；其它系统仅允许隔离验证。' }
     if ($PSVersionTable.PSVersion -lt [version]'5.1') { throw '需要 Windows PowerShell 5.1 或更新版本。' }
 }
-# 黑窗 CLI：一次自述确认、fzf 算法选择和一次邮箱输入后执行内核。
+# 从备注选择返回邮箱时保留算法，继续返回才进入算法页。
 function Invoke-JobsSshKey {
     if (-not (Confirm-JobsSshCliIntro)) { return }
     Test-JobsSshCliEnvironment
     while ($true) {
         $algorithm = Select-JobsSshAlgorithm
-        $email = Read-JobsSshEmail
-        if ($email.Action -eq 'back') { continue }
-        if ($email.Action -ne 'selected') { return }
-        Start-JobsSshCliLog
-        [void](Invoke-JobsSshSetup -Email $email.Value -Algorithm $algorithm)
-        return
+        while ($true) {
+            $email = Read-JobsSshEmail
+            if ($email.Action -eq 'back') { break }
+            if ($email.Action -ne 'selected') { return }
+            Start-JobsSshCliLog
+            $result=Invoke-JobsSshSetup -Email $email.Value -Algorithm $algorithm
+            if ($result.Action -eq 'back') { continue }
+            if ($result.Action -eq 'cancel') { Write-JobsSshLog '已取消，未修改密钥。' }
+            return
+        }
     }
 }
 # GitHub API 通过 gh 已登录身份，避免明文 Token 输入与日志。
@@ -1849,6 +2213,7 @@ function Invoke-JobsRebuildModules {
 function Invoke-JobsGitTool {
     param([string]$Action,[string]$Title,[string]$Description,[string]$EntryDirectory,[string]$Repository,[switch]$DryRun,[switch]$DirectOnly)
     $script:LogFile=$null; $script:DryRun=[bool]$DryRun
+    $jobsMenuIntro = $Title + "`n" + $Description
     Write-JobsEnterChoiceText $Title -ForegroundColor Green
     Write-JobsEnterChoiceText $Description -ForegroundColor Green
     Write-JobsEnterChoiceText '运行范围由目标目录决定；危险步骤必须精确 YES。按 Ctrl+C 取消；日志写入系统临时目录。' -ForegroundColor Green
@@ -1864,7 +2229,7 @@ function Invoke-JobsGitTool {
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -and -not $DryRun) { throw '业务入口需要 Windows。macOS 只能进行解析与隔离模块验证。' }
     $script:LogFile=Join-Path ([IO.Path]::GetTempPath()) ('JobsGit-'+$Action+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+$PID+'.log')
     Write-JobsLog "日志：$script:LogFile"
-    $needsRepository=$Action -notin @('ssh','create','video','sourcetree','open-flutter','open-oc','open-ockit')
+    $needsRepository=$Action -notin @('ssh','create','video','sourcetree')
     if ($needsRepository) {
         [void](Invoke-JobsGit '' @('--version') -Quiet)
         if ($DryRun -and -not $Repository) { $Repository=$EntryDirectory }
@@ -1892,9 +2257,6 @@ function Invoke-JobsGitTool {
         'video' { Invoke-JobsVideoUpload }
         'sourcetree' { Invoke-JobsSourceTreeDownload }
         'rebuild' { Invoke-JobsRebuildModules $Repository }
-        'open-flutter' { Start-Process 'https://github.com/flutter/flutter' }
-        'open-oc' { Start-Process 'https://github.com/JobsKits/JobsOCBaseConfigDemo' }
-        'open-ockit' { Start-Process 'https://github.com/JobsKits/JobsOCKit' }
         default { throw "未知功能：$Action" }
     }
     Write-JobsLog '处理完成。'

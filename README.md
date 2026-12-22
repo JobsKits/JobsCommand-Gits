@@ -14,25 +14,24 @@
   - [【MacOS】⏬下载配置当前Git子模块（可向下同步递归）.command](#jobs-toc-heading-3)
   - [【MacOS】🧭更新引用Git父仓=＞子仓.command](#jobs-toc-heading-4)
   - [【MacOS】🧾更新gitmodules.command](#jobs-toc-heading-5)
+  - [1.4、同步模式与执行边界](#%E5%90%8C%E6%AD%A5%E6%A8%A1%E5%BC%8F%E4%B8%8E%E6%89%A7%E8%A1%8C%E8%BE%B9%E7%95%8C)
 - [二、目录结构](#repository-layout)
 - [三、其它脚本执行流程](#script-workflows)
-  - [【MacOS】🌐双击配置Git动态代理.command](#jobs-toc-heading-8)
-  - [【MacOS】⏬双击下载SourceTree效率脚本.command](#jobs-toc-heading-9)
-  - [【MacOS】♻️双击Git 提交回退.command](#jobs-toc-heading-10)
-  - [【MacOS】♻️双击恢复误删本地Git已储藏的资料.command](#jobs-toc-heading-11)
-  - [【MacOS】♻️批量Git提交（不含推送）.command](#jobs-toc-heading-12)
-  - [【MacOS】♻️检测并转换为子Git.command](#jobs-toc-heading-13)
-  - [【MacOS】⚙️双击为私人账户生成 SSH 密钥.command](#jobs-toc-heading-14)
-  - [【MacOS】⚙️双击生成Github远程仓库URL.command](#jobs-toc-heading-15)
-  - [【MacOS】⬆️Git添加子模块.command](#jobs-toc-heading-16)
-  - [【MacOS】🎬上传GitHub视频附件.command](#jobs-toc-heading-17)
-  - [【MacOS】🔍Git依据提交日志关键字查找.command](#jobs-toc-heading-18)
-  - [【MacOS】🔍Git寻找分支最近的一次原始切点.command](#jobs-toc-heading-19)
-  - [【MacOS】🚪双击打开Github.Flutter.command](#jobs-toc-heading-20)
-  - [【MacOS】🚪双击打开Github.JobsOCBaseConfigDemo.command](#jobs-toc-heading-21)
-  - [【MacOS】🚪双击打开Github.JobsOCKit.command](#jobs-toc-heading-22)
-  - [【MacOS】🧮双击统计MD文件的有效行数.command](#jobs-toc-heading-23)
-  - [【MacOS】🧹清理Git子仓运行态记录.command](#jobs-toc-heading-24)
+  - [【MacOS】🌐双击配置Git动态代理.command](#jobs-toc-heading-9)
+  - [【MacOS】⏬双击下载SourceTree效率脚本.command](#jobs-toc-heading-10)
+  - [【MacOS】♻️双击Git 提交回退.command](#jobs-toc-heading-11)
+  - [【MacOS】♻️双击恢复误删本地Git已储藏的资料.command](#jobs-toc-heading-12)
+  - [【MacOS】♻️批量Git提交（不含推送）.command](#jobs-toc-heading-13)
+  - [【MacOS】♻️检测并转换为子Git.command](#jobs-toc-heading-14)
+  - [【MacOS】⚙️双击为私人账户生成 SSH 密钥.command](#jobs-toc-heading-15)
+  - [【MacOS】⚙️双击生成Github远程仓库URL.command](#jobs-toc-heading-16)
+  - [【MacOS】⬆️Git添加子模块.command](#jobs-toc-heading-17)
+  - [【MacOS】🎬上传GitHub视频附件.command](#jobs-toc-heading-18)
+  - [【MacOS】🔄替换GitHub Release附件.command](#jobs-toc-heading-19)
+  - [【MacOS】🔍Git依据提交日志关键字查找.command](#jobs-toc-heading-20)
+  - [【MacOS】🔍Git寻找分支最近的一次原始切点.command](#jobs-toc-heading-21)
+  - [【MacOS】🧮双击统计MD文件的有效行数.command](#jobs-toc-heading-22)
+  - [【MacOS】🧹清理Git子仓运行态记录.command](#jobs-toc-heading-23)
 - [四、MacOS / WindowsOS 功能对应](#dual-platform)
 
 </details>
@@ -42,13 +41,11 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-交互终端的首屏自述使用绿色，直接按回车继续。输入文字或空格后会重新提示，按 `Ctrl+C` 或结束输入可取消。业务选项和危险操作另行确认。无颜色终端使用纯文本。
+> 当前总行数：213（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本仓收纳 [**Git**](https://git-scm.com/) 操作脚本。三个子模块入口分别负责下载更新、按磁盘修复关联、增量补齐关联；运行前先按下面的流程选择。
 
-两个平台分别进入 [`./Gits@MacOS/`](./Gits@MacOS/README.md) 和 [`./Gits@WindowsOS/`](./Gits@WindowsOS/README.md)。以下既有 zsh 流程和环境变量说明适用于 MacOS；Windows 使用同功能的 CMD / PowerShell 入口，参数及平台差异见[双端对应](#dual-platform)。
-
-本机 Git 网络自动选路使用[双击配置入口](./Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/【MacOS】🌐双击配置Git动态代理.command)：双击同名主脚本，阅读自述后回车，即可安装终端与 [**Sourcetree**](https://www.sourcetreeapp.com/) 共用的用户级配置。系统代理可用时优先，代理关闭或不可用再尝试直连。推送暂无线路时默认等待恢复。完整检查、备份与恢复说明见[入口 README](./Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/README.md)。
+## 一、<span id="git-submodule-scripts">Git 子模块脚本</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 本仓由上层 `JobsGenesis` 的 `.gitmodules` 登记：
 
@@ -65,44 +62,6 @@
 | `git@gitee.com:JobsGo/JobsGenesis.git` | `git@gitee.com:JobsGo/JobsCommand-Gits.git` |
 
 `path` 是本地目录，`url` 使用真实仓名；相对 URL 跟随父仓线路解析。目标平台需已有子仓及父仓指针指定的提交。
-
-<strong id="readonly-submodule-mode">先选用途：只拉取电脑默认跟随分支最新，子仓保持本地分支</strong>
-
-用途、维护菜单、子仓多选和同步深度统一使用 [**fzf**](https://formulae.brew.sh/formula/fzf)。启动前需有可用 fzf，缺失或损坏时安全停止并提示修复，不自动退回数字菜单。维护菜单按 `←` 返回用途页，子仓与深度页按 `←` 返回维护菜单；返回后保留当前深度并恢复菜单位置。子仓多选用回车勾选 / 取消、空格确认、`Ctrl+A` 全选、`Ctrl+D` 清空；空选不启动同步，`Esc` / `Ctrl+C` 取消本轮。返回只改变后续选择，已经完成的父仓更新不会撤销。
-
-| 启动选择 | 版本依据 | 是否写入父仓提交 |
-| --- | --- | --- |
-| 只拉取，默认 | 更新当前父仓明确的远程上游，再逐层跟随子仓目标分支最新提交，保持本地跟踪分支 | 不暂存、不提交、不推送 |
-| 维护子模块，显式选择 | 按本仓清单及原有菜单，把所选子树更新到各自远端目标分支最新 | 沿用 `AUTO_PARENT_COMMIT` / `AUTO_PARENT_PUSH` 原有开关 |
-
-启动第一屏显示同步策略版本 `2026.10.27-audited`。新电脑须先取得并运行带此版本号的入口；另一台电脑上的本地修改不会自动更新到新电脑。任一仓库拉取、分支切换或递归校验失败时，本轮不能视为全部完成；处理日志中的具体路径后重新运行。
-
-只拉取模式从脚本所在仓库向下递归处理全部已登记子模块；不向上处理，不使用清单新增关联，也不把子仓最新提交自动提交回父仓。各层优先使用直接父仓 `.gitmodules` 的显式 `branch`，`.` 继承该层计划更新后的直接父仓分支；未配置时读取该子仓远端默认分支。首次下载和已有游离 HEAD 都会恢复或创建对应本地跟踪分支，获取最新提交并快进；成功结束时子仓显示实际分支名。每层相对 URL 随当前父仓的下载线路解析。两种模式的用途选择都要求已有健康 fzf；只拉取引擎使用系统 Git、zsh、Perl 等工具，不需要 Homebrew。维护模式仅在 fzf 修复确需且确认后使用 Homebrew，不批量升级其它软件。
-
-子仓源码、未跟踪内容、已暂存 gitlink、未完成操作或本地独有提交会报出具体路径并停止；不会强制覆盖或丢弃独有的游离提交，父仓 `YES` 不扩散到子仓。当前父仓自己的源码改动或本地独有提交，仍须红字列明并精确输入 `YES` 才舍弃。目标分支不存在、远端默认分支无法确定或最新提交获取失败时，停止并报告对应仓库与来源；不会把旧 gitlink SHA 当作最新分支结果。
-
-只拉取模式在入口仓已有本地分支时仍要求明确上游。入口仓自身处于游离 HEAD 时，先使用直接父仓 `.gitmodules` 的显式 `branch`，`.` 继承直接父仓当前分支；无配置时读取 `origin` 或唯一远端的默认分支。已有目标本地分支须明确跟踪所选远端的同名分支；先获取最新提交，预检整棵子树与提交历史，并复查确认期间的状态，再恢复或创建本地跟踪分支。入口源码未提交、需继承分支时直接父仓同样游离、目标不明、目标分支无法快进或存在未受引用保护的独有游离提交时停止；普通父仓的 `YES` 不授权舍弃这些提交。
-
-`REMOTE_NAME` 等原有清单参数只用于维护模式。设置 `DRY_RUN=1` 时，默认只拉取会停止并提示选择维护演练，不能忽略演练标志后执行真实更新。未初始化但存在旧 Git 缓存的空工作树须先恢复，脚本不会覆盖缓存内索引或独有提交。
-
-下文关于清单新增、多选、可切换同步深度、目录清理及自动提交的既有流程，均指显式选择的**维护模式**。只拉取模式默认向下递归到分支最新，不使用这些写入父仓的开关；子仓最新提交与父仓 gitlink 可能不同，父仓会显示待审阅的子模块指针改动。两种模式都保留各仓独立清单和来源显示；两种模式均使用本次私有随机日志，终端会输出实际路径。
-
-Mac 下载入口每次先查询远端最新提交，完成标记与本地分支 / `HEAD`、来源及源码状态匹配才跳过当前仓 `fetch` / 检出，后代仍分别检查；无标记或不匹配时正常同步，成功核验后才写标记。两种模式均保留首次下载对象缓存，临时工作树检出核验成功后才移入空目标；标记命中仍补齐登记与元数据归集，显式取 tags 时不会跳过标签同步；默认单次传输最多 900 秒、网络错误最多尝试 3 次，HTTP 低于 1024 字节 / 秒持续 60 秒会终止该次传输。`pull` 不自动重复合并，`push` 不使用此重试包装。未收完的 pack 仍可能重新传输，大文件工作树仍须下载；缓存位置、全部 `JOBS_DOWNLOAD_*` 参数和可复制命令见[下载缓存与网络参数](<./Gits@MacOS/【MacOS】⏬下载配置当前Git子模块（可向下同步递归）.command/README.md#download-resume-cache>)。
-
-维护模式补齐或新增登记时，不自动写入 `branch = main`；已有 `branch` 与缺省状态均保留。显式 `branch` 严格指定目标分支，`.` 继承直接父仓分支；未配置时跟随子仓远端默认分支。目标不存在、直接父仓分支无法确定或远端默认分支无法确定时停止。
-
-<strong id="capability-map">按目标找入口</strong>
-
-| 目标 | 功能范围与入口 |
-| --- | --- |
-| 下载、关联与维护子模块 | 默认只拉取 / 显式维护、修复父子关联、增补 gitmodules、全量重建、运行态记录清理；各自确认与提交策略不同。 |
-| 保存与找回本地资料 | 批量提交（不推送）、soft / hard / tag / reflog 回退、dangling 对象恢复；macOS 恢复包含自动合并，先阅读包内风险。 |
-| 网络与账户 | Git 动态代理安装 / 检查 / 精确恢复、SSH 密钥、GitHub 仓库创建及视频附件上传。 |
-| 历史分析与快捷打开 | 描述关键词 / 分支来源推断、reflog / 拓扑切点分析、三个固定 GitHub 页面。 |
-| 文档自动化 | 安装 Markdown 行数 pre-commit 钩子；有效行数定义与自动暂存边界见对应入口。 |
-| 平台入口 | [macOS 20 个脚本包](./Gits@MacOS/README.md) / [Windows 20 组入口](./Gits@WindowsOS/README.md)。同名功能的菜单与保护条件按各平台源码分别说明。 |
-
-## 一、<span id="git-submodule-scripts">Git 子模块脚本</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
 ### <span id="jobs-toc-heading-3" data-jobs-toc="v2">[【MacOS】⏬下载配置当前Git子模块（可向下同步递归）.command](./Gits@MacOS/【MacOS】⏬下载配置当前Git子模块（可向下同步递归）.command/【MacOS】⏬下载配置当前Git子模块（可向下同步递归）.command)</span><!-- jobs-toc:heading-end -->
 
@@ -160,15 +119,57 @@ Mac 下载入口每次先查询远端最新提交，完成标记与本地分支 
 * 补齐 `.gitmodules` 和缺失的子模块指针，初始化本地登记，将元数据归集到父仓。
 * 核验父子关系和子仓提交号；仅暂存必要关联，不联网拉取、不提交、不推送。
 
+### 1.4、<span id="同步模式与执行边界">同步模式与执行边界</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+<strong id="readonly-submodule-mode">先选用途：只拉取电脑默认跟随分支最新，子仓保持本地分支</strong>
+
+用途、维护菜单、子仓多选和同步深度统一使用 [**fzf**](https://formulae.brew.sh/formula/fzf)。启动前需有可用 fzf，缺失或损坏时安全停止并提示修复，不自动退回数字菜单。用途页按 `←` 返回绿色自述，重新按空回车进入。维护菜单按 `←` 返回用途页，子仓与深度页按 `←` 返回维护菜单；返回后保留当前深度并恢复菜单位置。子仓多选用回车勾选 / 取消、空格确认、`Ctrl+A` 全选、`Ctrl+D` 清空；空选不启动同步，`Esc` / `Ctrl+C` 取消操作。返回只改变后续选择，已经完成的父仓更新不会撤销。
+
+| 启动选择 | 版本依据 | 是否写入父仓提交 |
+| --- | --- | --- |
+| 只拉取，默认 | 更新当前父仓明确的远程上游，再逐层跟随子仓目标分支最新提交，保持本地跟踪分支 | 不暂存、不提交、不推送 |
+| 维护子模块，显式选择 | 按本仓清单及原有菜单，把所选子树更新到各自远端目标分支最新 | 沿用 `AUTO_PARENT_COMMIT` / `AUTO_PARENT_PUSH` 原有开关 |
+
+启动第一屏显示同步策略版本 `2026.10.27-audited`。新电脑须先取得并运行带此版本号的入口；另一台电脑上的本地修改不会自动更新到新电脑。任一仓库拉取、分支切换或递归校验失败时，本轮不能视为全部完成；处理日志中的具体路径后重新运行。
+
+只拉取模式从脚本所在仓库向下递归处理全部已登记子模块；不向上处理，不使用清单新增关联，也不把子仓最新提交自动提交回父仓。各层优先使用直接父仓 `.gitmodules` 的显式 `branch`，`.` 继承该层计划更新后的直接父仓分支；未配置时读取该子仓远端默认分支。首次下载和已有游离 HEAD 都会恢复或创建对应本地跟踪分支，获取最新提交并快进；成功结束时子仓显示实际分支名。每层相对 URL 随当前父仓的下载线路解析。两种模式的用途选择都要求已有健康 fzf；只拉取引擎使用系统 Git、zsh、Perl 等工具，不需要 Homebrew。维护模式仅在 fzf 修复确需且确认后使用 Homebrew，不批量升级其它软件。
+
+子仓源码、未跟踪内容、已暂存 gitlink、未完成操作或本地独有提交会报出具体路径并停止；不会强制覆盖或丢弃独有的游离提交，父仓 `YES` 不扩散到子仓。当前父仓自己的源码改动或本地独有提交，仍须红字列明并精确输入 `YES` 才舍弃。目标分支不存在、远端默认分支无法确定或最新提交获取失败时，停止并报告对应仓库与来源；不会把旧 gitlink SHA 当作最新分支结果。
+
+只拉取模式在入口仓已有本地分支时仍要求明确上游。入口仓自身处于游离 HEAD 时，先使用直接父仓 `.gitmodules` 的显式 `branch`，`.` 继承直接父仓当前分支；无配置时读取 `origin` 或唯一远端的默认分支。已有目标本地分支须明确跟踪所选远端的同名分支；先获取最新提交，预检整棵子树与提交历史，并复查确认期间的状态，再恢复或创建本地跟踪分支。入口源码未提交、需继承分支时直接父仓同样游离、目标不明、目标分支无法快进或存在未受引用保护的独有游离提交时停止；普通父仓的 `YES` 不授权舍弃这些提交。
+
+`REMOTE_NAME` 等原有清单参数只用于维护模式。设置 `DRY_RUN=1` 时，默认只拉取会停止并提示选择维护演练，不能忽略演练标志后执行真实更新。未初始化但存在旧 Git 缓存的空工作树须先恢复，脚本不会覆盖缓存内索引或独有提交。
+
+下文关于清单新增、多选、可切换同步深度、目录清理及自动提交的既有流程，均指显式选择的**维护模式**。只拉取模式默认向下递归到分支最新，不使用这些写入父仓的开关；子仓最新提交与父仓 gitlink 可能不同，父仓会显示待审阅的子模块指针改动。两种模式都保留各仓独立清单和来源显示；两种模式均使用本次私有随机日志，终端会输出实际路径。
+
+Mac 下载入口每次先查询远端最新提交，完成标记与本地分支 / `HEAD`、来源及源码状态匹配才跳过当前仓 `fetch` / 检出，后代仍分别检查；无标记或不匹配时正常同步，成功核验后才写标记。两种模式均保留首次下载对象缓存，临时工作树检出核验成功后才移入空目标；标记命中仍补齐登记与元数据归集，显式取 tags 时不会跳过标签同步；默认单次传输最多 900 秒、网络错误最多尝试 3 次，HTTP 低于 1024 字节 / 秒持续 60 秒会终止该次传输。`pull` 不自动重复合并，`push` 不使用此重试包装。未收完的 pack 仍可能重新传输，大文件工作树仍须下载；缓存位置、全部 `JOBS_DOWNLOAD_*` 参数和可复制命令见[下载缓存与网络参数](<./Gits@MacOS/【MacOS】⏬下载配置当前Git子模块（可向下同步递归）.command/README.md#download-resume-cache>)。
+
+维护模式补齐或新增登记时，不自动写入 `branch = main`；已有 `branch` 与缺省状态均保留。显式 `branch` 严格指定目标分支，`.` 继承直接父仓分支；未配置时跟随子仓远端默认分支。目标不存在、直接父仓分支无法确定或远端默认分支无法确定时停止。
+
 ## 二、<span id="repository-layout">目录结构</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
+
+两个平台分别进入 [`./Gits@MacOS/`](./Gits@MacOS/README.md) 和 [`./Gits@WindowsOS/`](./Gits@WindowsOS/README.md)。以下既有 zsh 流程和环境变量说明适用于 MacOS；Windows 使用同功能的 CMD / PowerShell 入口，参数及平台差异见[双端对应](#dual-platform)。
+
+
+
+<strong id="capability-map">按目标找入口</strong>
+
+| 目标 | 功能范围与入口 |
+| --- | --- |
+| 下载、关联与维护子模块 | 默认只拉取 / 显式维护、修复父子关联、增补 gitmodules、全量重建、运行态记录清理；各自确认与提交策略不同。 |
+| 保存与找回本地资料 | 批量提交（不推送）、soft / hard / tag / reflog 回退、dangling 对象恢复；macOS 恢复包含自动合并，先阅读包内风险。 |
+| 网络与账户 | Git 动态代理安装 / 检查 / 精确恢复、SSH 密钥、GitHub 仓库创建及视频附件上传。 |
+| 历史分析与快捷打开 | 描述关键词 / 分支来源推断、reflog / 拓扑切点分析、三个固定 GitHub 页面。 |
+| 文档自动化 | 安装 Markdown 行数 pre-commit 钩子；有效行数定义与自动暂存边界见对应入口。 |
+| 平台入口 | [macOS 18 个脚本包](./Gits@MacOS/README.md) / [Windows 18 组入口](./Gits@WindowsOS/README.md)。同名功能的菜单与保护条件按各平台源码分别说明。 |
 
 下面按当前磁盘第一层列出真实文件与目录；包内主脚本由下方完整名称直接进入。
 
 ```text
 JobsCommand@Gits/
 ├── README.md
-├── Gits@MacOS/                 # 原 20 个脚本包、README、资源与测试
-├── Gits@WindowsOS/             # 20 组 CMD + PowerShell 平行功能
+├── Gits@MacOS/                 # 18 个脚本包、README、资源与测试
+├── Gits@WindowsOS/             # 18 组 CMD + PowerShell 平行功能
 │   ├── GitTools.psm1      # 公共原生 Windows Git 实现
 │   ├── MarkdownLines.ps1  # 提交钩子统计核心
 │   ├── 功能映射.json
@@ -179,9 +180,15 @@ JobsCommand@Gits/
 
 ## 三、<span id="script-workflows">其它脚本执行流程</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-本仓提供 20 项功能、MacOS 20 个和 WindowsOS 20 个用户入口。统计时间：2026-10-23；MacOS 按平台目录中同名主脚本计数，WindowsOS 每对 CMD / PS1 计一个入口，独立子 Git、测试、函数库及内嵌运行模板不作为用户运行入口。这里只列本仓维护的主入口，以下步骤以静态源码和配套说明为准；具体脚本的验证范围另见其 README。
+交互终端的首屏自述使用绿色，直接按回车继续。输入文字或空格后会重新提示，按 `Ctrl+C` 或结束输入可取消。业务选项和危险操作另行确认。无颜色终端使用纯文本。
 
-### <span id="jobs-toc-heading-8" data-jobs-toc="v2">[【MacOS】🌐双击配置Git动态代理.command](./Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/【MacOS】🌐双击配置Git动态代理.command)</span><!-- jobs-toc:heading-end -->
+
+
+本机 Git 网络自动选路使用[双击配置入口](./Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/【MacOS】🌐双击配置Git动态代理.command)：双击同名主脚本，阅读自述后回车，即可安装终端与 [**Sourcetree**](https://www.sourcetreeapp.com/) 共用的用户级配置。系统代理可用时优先，代理关闭或不可用再尝试直连。推送暂无线路时默认等待恢复。完整检查、备份与恢复说明见[入口 README](./Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/README.md)。
+
+本仓提供 18 项功能、MacOS 18 个和 WindowsOS 18 个用户入口。统计时间：2026-12-20；MacOS 按平台目录中同名主脚本计数，WindowsOS 每对 CMD / PS1 计一个入口，独立子 Git、测试、函数库及内嵌运行模板不作为用户运行入口。这里只列本仓维护的主入口，以下步骤以静态源码和配套说明为准；具体脚本的验证范围另见其 README。
+
+### <span id="jobs-toc-heading-9" data-jobs-toc="v2">[【MacOS】🌐双击配置Git动态代理.command](./Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/【MacOS】🌐双击配置Git动态代理.command)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 一次安装终端与 Sourcetree 共用的动态网络入口，自动使用当前可达的系统代理或直连链路。
 
@@ -192,7 +199,7 @@ JobsCommand@Gits/
 - 后续普通 HTTP / HTTPS Git 操作先验证当前系统代理，代理关闭或不可用时再尝试直连。单目标推送暂无线路时等待恢复，取消任务或按 `Ctrl+C` 即可停止。
 - 重复安装保持幂等；可只读检查或精确恢复本次配置，后续用户改动发生冲突时保留并停止，不清空整份配置。
 
-### <span id="jobs-toc-heading-9" data-jobs-toc="v2">[【MacOS】⏬双击下载SourceTree效率脚本.command](<./Gits@MacOS/【MacOS】⏬双击下载SourceTree效率脚本.command/【MacOS】⏬双击下载SourceTree效率脚本.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-10" data-jobs-toc="v2">[【MacOS】⏬双击下载SourceTree效率脚本.command](<./Gits@MacOS/【MacOS】⏬双击下载SourceTree效率脚本.command/【MacOS】⏬双击下载SourceTree效率脚本.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 重新下载 SourceTree 效率脚本库，并为脚本添加执行权限。
 
@@ -202,7 +209,7 @@ JobsCommand@Gits/
 - 完成后用 Finder 打开目标目录；不运行新脚本，也不安装 SourceTree 菜单。
   - **源码没有目标备份、YES 二次确认或失败回滚。** 首屏回车之后，目标已有内容及 Git 元数据会被删除，克隆失败也不会恢复。
 
-### <span id="jobs-toc-heading-10" data-jobs-toc="v2">[【MacOS】♻️双击Git 提交回退.command](<./Gits@MacOS/【MacOS】♻️双击Git 提交回退.command/【MacOS】♻️双击Git 提交回退.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-11" data-jobs-toc="v2">[【MacOS】♻️双击Git 提交回退.command](<./Gits@MacOS/【MacOS】♻️双击Git 提交回退.command/【MacOS】♻️双击Git 提交回退.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 通过 fzf 选择上一提交、tag 或 reflog，并执行 Git 本地回退。
 
@@ -213,7 +220,7 @@ JobsCommand@Gits/
 - 取消菜单或不选择标签 / reflog 时跳过对应回退；结果写入同名临时日志。
   - **hard 会直接丢弃已跟踪工作区改动，当前实现没有额外 YES 确认，也不先创建恢复分支。** 首屏确认与选择菜单即进入执行。
 
-### <span id="jobs-toc-heading-11" data-jobs-toc="v2">[【MacOS】♻️双击恢复误删本地Git已储藏的资料.command](<./Gits@MacOS/【MacOS】♻️双击恢复误删本地Git已储藏的资料.command/【MacOS】♻️双击恢复误删本地Git已储藏的资料.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-12" data-jobs-toc="v2">[【MacOS】♻️双击恢复误删本地Git已储藏的资料.command](<./Gits@MacOS/【MacOS】♻️双击恢复误删本地Git已储藏的资料.command/【MacOS】♻️双击恢复误删本地Git已储藏的资料.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 搜寻 Git dangling 对象，并尝试恢复 commit、tree 与 blob。
 
@@ -224,7 +231,7 @@ JobsCommand@Gits/
 - 结束移除 `.fsck_temp`，由用户检查恢复文件和合并现场，决定是否创建最终提交。
   - **该入口不是普通 stash 选择恢复。** 它批量处理 fsck 暴露的悬空对象，且自动尝试 `merge --allow-unrelated-histories --no-commit`，可能产生冲突。
 
-### <span id="jobs-toc-heading-12" data-jobs-toc="v2">[【MacOS】♻️批量Git提交（不含推送）.command](<./Gits@MacOS/【MacOS】♻️批量Git提交（不含推送）.command/【MacOS】♻️批量Git提交（不含推送）.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-13" data-jobs-toc="v2">[【MacOS】♻️批量Git提交（不含推送）.command](<./Gits@MacOS/【MacOS】♻️批量Git提交（不含推送）.command/【MacOS】♻️批量Git提交（不含推送）.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 遍历指定大目录中的 Git 仓库，有改动时自动暂存和创建本地提交。
 
@@ -235,7 +242,7 @@ JobsCommand@Gits/
 - 不执行 push，最终留在扫描循环最后成功进入的仓库。
   - 会把每个仓库全部可跟踪改动混入同一提交，没有逐仓预览或自定义提交说明菜单。
 
-### <span id="jobs-toc-heading-13" data-jobs-toc="v2">[【MacOS】♻️检测并转换为子Git.command](<./Gits@MacOS/【MacOS】♻️检测并转换为子Git.command/【MacOS】♻️检测并转换为子Git.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-14" data-jobs-toc="v2">[【MacOS】♻️检测并转换为子Git.command](<./Gits@MacOS/【MacOS】♻️检测并转换为子Git.command/【MacOS】♻️检测并转换为子Git.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 扫描父仓中的独立嵌套 Git，交互选择后转成子模块关联。
 
@@ -246,17 +253,18 @@ JobsCommand@Gits/
 - 转换前把原工作树移到系统临时目录备份，清理对应旧索引 / 关联残留，再用原 origin 执行 submodule add。
   - 会移动子仓工作树、写父仓 `.gitmodules`、索引 gitlink 和本地关联；备份位置以终端实际输出为准，不能承诺零副作用。
 
-### <span id="jobs-toc-heading-14" data-jobs-toc="v2">[【MacOS】⚙️双击为私人账户生成 SSH 密钥.command](<./Gits@MacOS/【MacOS】⚙️双击为私人账户生成 SSH 密钥.command/【MacOS】⚙️双击为私人账户生成 SSH 密钥.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-15" data-jobs-toc="v2">[【MacOS】⚙️双击为私人账户生成 SSH 密钥.command](<./Gits@MacOS/【MacOS】⚙️双击为私人账户生成 SSH 密钥.command/【MacOS】⚙️双击为私人账户生成 SSH 密钥.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 生成个人 SSH 密钥，加载 ssh-agent、复制公钥并打开 GitHub 配置页面。
 
-- 内置自述回车确认后，用 fzf 选择 ED25519 / RSA 4096，填写一次绑定邮箱；默认 `295060456@qq.com`，可输入其它邮箱替换。
-- 自动创建或复用匹配算法与邮箱的空口令个人密钥，已有同名文件不覆盖；备份 SSH 配置并将 github.com / github-personal 指向实际私钥，加载 agent 并复制公钥。
+- 内置自述回车确认后，用 fzf 选择 ED25519 / RSA 4096，填写一次绑定邮箱；默认 `lg295060456@gmail.com`，可输入其它邮箱替换。
+- 复用算法与邮箱匹配的个人密钥。公钥、私钥或已加载的同一密钥备注不一致时，选择“同步更新邮箱”并核对原指纹，或选择“重新生成密钥（保留原密钥）”另存一对。按 `←` 可返回邮箱输入。
+- 备份 SSH 配置并将 `github.com` / `github-personal` 指向本次私钥，加载 `ssh-agent` 并复制公钥。
 - gh 已登录且输入邮箱属于账号已验证邮箱时自动登记；缺少授权则明确显示待完成并打开官方网页。首次主机公钥从 GitHub 官方 HTTPS 元数据取得，连接只验证本次密钥，不借其它 agent 身份误报成功。
 - 菜单提供打开密钥文件夹和 GitHub 公钥网页入口；算法取消、空选、输入结束或依赖失败不生成密钥。
   - 本仓保留 MacOS / WindowsOS 黑窗终端脚本；独立 GUI 工具位于 [JobsSSHKeyMgr.py](../JobsPythonTools.py/JobsSSHKeyMgr.py/README.md)。
 
-### <span id="jobs-toc-heading-15" data-jobs-toc="v2">[【MacOS】⚙️双击生成Github远程仓库URL.command](<./Gits@MacOS/【MacOS】⚙️双击生成Github远程仓库URL.command/【MacOS】⚙️双击生成Github远程仓库URL.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-16" data-jobs-toc="v2">[【MacOS】⚙️双击生成Github远程仓库URL.command](<./Gits@MacOS/【MacOS】⚙️双击生成Github远程仓库URL.command/【MacOS】⚙️双击生成Github远程仓库URL.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 在 GitHub 创建远端仓库，并输出、打开 API 返回的网页地址。
 
@@ -266,7 +274,7 @@ JobsCommand@Gits/
 - 用 jq 读取 `html_url`，在终端输出，并优先调用 `xdg-open`、否则 macOS `open`。
   - 令牌由普通 `read` 读取，会在终端回显；不能在共享终端运行，也不要把令牌复制到日志或截图。
 
-### <span id="jobs-toc-heading-16" data-jobs-toc="v2">[【MacOS】⬆️Git添加子模块.command](<./Gits@MacOS/【MacOS】⬆️Git添加子模块.command/【MacOS】⬆️Git添加子模块.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-17" data-jobs-toc="v2">[【MacOS】⬆️Git添加子模块.command](<./Gits@MacOS/【MacOS】⬆️Git添加子模块.command/【MacOS】⬆️Git添加子模块.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 按内置五仓清单全量重建子模块，并把关联与最新指针提交到父仓。
 
@@ -277,7 +285,7 @@ JobsCommand@Gits/
 - 父仓已有 origin 时保留；缺少时要求输入可访问远端并配置。源码没有 git push 调用。
   - **这是破坏性全量重建。** 首屏与业务自述回车后即可删除，不存在额外 YES 门禁；没有原工作树备份。
 
-### <span id="jobs-toc-heading-17" data-jobs-toc="v2">[【MacOS】🎬上传GitHub视频附件.command](<./Gits@MacOS/【MacOS】🎬上传GitHub视频附件.command/【MacOS】🎬上传GitHub视频附件.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-18" data-jobs-toc="v2">[【MacOS】🎬上传GitHub视频附件.command](<./Gits@MacOS/【MacOS】🎬上传GitHub视频附件.command/【MacOS】🎬上传GitHub视频附件.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 上传本地视频为 GitHub 附件并取得可粘贴 URL。
 
@@ -285,7 +293,13 @@ JobsCommand@Gits/
 - 检查 gh 登录和目标仓库写权限。
 - 上传附件，输出并复制 URL；重复执行会产生新附件，不自动改 README。
 
-### <span id="jobs-toc-heading-18" data-jobs-toc="v2">[【MacOS】🔍Git依据提交日志关键字查找.command](<./Gits@MacOS/【MacOS】🔍Git依据提交日志关键字查找.command/【MacOS】🔍Git依据提交日志关键字查找.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-19" data-jobs-toc="v2">[【MacOS】🔄替换GitHub Release附件.command](<./Gits@MacOS/【MacOS】🔄替换GitHub Release附件.command/【MacOS】🔄替换GitHub Release附件.command>)</span><!-- jobs-toc:heading-end -->
+
+> **目的：** 选择仓库和 Tag，备份并替换指定的 GitHub Release 附件。
+
+- 按[脚本说明](<./Gits@MacOS/【MacOS】🔄替换GitHub Release附件.command/README.md>)核对目标、替换文件和备份位置。
+
+### <span id="jobs-toc-heading-20" data-jobs-toc="v2">[【MacOS】🔍Git依据提交日志关键字查找.command](<./Gits@MacOS/【MacOS】🔍Git依据提交日志关键字查找.command/【MacOS】🔍Git依据提交日志关键字查找.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 依据提交说明推断当前分支来源，并在无法自动判断时搜索提交锚点。
 
@@ -296,7 +310,7 @@ JobsCommand@Gits/
 - 输出锚点完整 SHA、作者、时间和标题；不切换分支，不修改提交。
   - 分支来源属于基于提交文字的推断，提交标题不规范、重命名、squash 或历史重写会影响结果；不能当作拓扑证明。
 
-### <span id="jobs-toc-heading-19" data-jobs-toc="v2">[【MacOS】🔍Git寻找分支最近的一次原始切点.command](<./Gits@MacOS/【MacOS】🔍Git寻找分支最近的一次原始切点.command/【MacOS】🔍Git寻找分支最近的一次原始切点.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-21" data-jobs-toc="v2">[【MacOS】🔍Git寻找分支最近的一次原始切点.command](<./Gits@MacOS/【MacOS】🔍Git寻找分支最近的一次原始切点.command/【MacOS】🔍Git寻找分支最近的一次原始切点.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 结合本机 reflog 与 Git 拓扑，推断目标分支父分支及分叉提交。
 
@@ -308,31 +322,7 @@ JobsCommand@Gits/
 - 回车继续分析同仓其它分支，`c` 更换仓库，`q` 退出。
   - reflog 仅反映当前机器保留的记录；自动排名是启发式推断，多次合并和改写历史时需要人工核对。
 
-### <span id="jobs-toc-heading-20" data-jobs-toc="v2">[【MacOS】🚪双击打开Github.Flutter.command](<./Gits@MacOS/【MacOS】🚪双击打开Github.Flutter.command/【MacOS】🚪双击打开Github.Flutter.command>)</span><!-- jobs-toc:heading-end -->
-
-> **目的：** 打开脚本预设的 GitHub 项目主页。
-
-- 阅读入口自述并继续。
-- 读取脚本内固定的项目 URL。
-- 使用默认浏览器打开该主页。
-
-### <span id="jobs-toc-heading-21" data-jobs-toc="v2">[【MacOS】🚪双击打开Github.JobsOCBaseConfigDemo.command](<./Gits@MacOS/【MacOS】🚪双击打开Github.JobsOCBaseConfigDemo.command/【MacOS】🚪双击打开Github.JobsOCBaseConfigDemo.command>)</span><!-- jobs-toc:heading-end -->
-
-> **目的：** 打开脚本预设的 GitHub 项目主页。
-
-- 阅读入口自述并继续。
-- 读取脚本内固定的项目 URL。
-- 使用默认浏览器打开该主页。
-
-### <span id="jobs-toc-heading-22" data-jobs-toc="v2">[【MacOS】🚪双击打开Github.JobsOCKit.command](<./Gits@MacOS/【MacOS】🚪双击打开Github.JobsOCKit.command/【MacOS】🚪双击打开Github.JobsOCKit.command>)</span><!-- jobs-toc:heading-end -->
-
-> **目的：** 打开脚本预设的 GitHub 项目主页。
-
-- 阅读入口自述并继续。
-- 读取脚本内固定的项目 URL。
-- 使用默认浏览器打开该主页。
-
-### <span id="jobs-toc-heading-23" data-jobs-toc="v2">[【MacOS】🧮双击统计MD文件的有效行数.command](<./Gits@MacOS/【MacOS】🧮双击统计MD文件的有效行数.command/【MacOS】🧮双击统计MD文件的有效行数.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-22" data-jobs-toc="v2">[【MacOS】🧮双击统计MD文件的有效行数.command](<./Gits@MacOS/【MacOS】🧮双击统计MD文件的有效行数.command/【MacOS】🧮双击统计MD文件的有效行数.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 安装 pre-commit 钩子，在提交时更新 Markdown 的有效行数标记。
 
@@ -343,7 +333,7 @@ JobsCommand@Gits/
 - 安装完成显示钩子文件属性；当前运行只安装钩子，不立即创建 Git 提交。
   - 已有钩子不会覆盖，须手工整合；提交时的行数更新会整文件暂存，部分暂存文档须先核查。
 
-### <span id="jobs-toc-heading-24" data-jobs-toc="v2">[【MacOS】🧹清理Git子仓运行态记录.command](<./Gits@MacOS/【MacOS】🧹清理Git子仓运行态记录.command/【MacOS】🧹清理Git子仓运行态记录.command>)</span><!-- jobs-toc:heading-end -->
+### <span id="jobs-toc-heading-23" data-jobs-toc="v2">[【MacOS】🧹清理Git子仓运行态记录.command](<./Gits@MacOS/【MacOS】🧹清理Git子仓运行态记录.command/【MacOS】🧹清理Git子仓运行态记录.command>)</span><!-- jobs-toc:heading-end -->
 
 > **目的：** 让运行态记录退出 Git 跟踪，同时保留本机文件。
 
@@ -353,7 +343,7 @@ JobsCommand@Gits/
 
 ## 四、<span id="dual-platform">MacOS / WindowsOS 功能对应</span> <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a>
 
-MacOS 原脚本整体保留在 [`./Gits@MacOS/`](./Gits@MacOS/README.md)，Windows 实现位于 [`./Gits@WindowsOS/`](./Gits@WindowsOS/README.md)。本仓 20 项功能均不涉及 iOS 模拟器控制，全部提供 Windows 对应入口；打开 OC 仓库网页与下载 iOS 项目源码仍可在 Windows 使用。
+MacOS 脚本位于 [`./Gits@MacOS/`](./Gits@MacOS/README.md)，Windows 实现位于 [`./Gits@WindowsOS/`](./Gits@WindowsOS/README.md)。本仓 18 项功能均不涉及 iOS 模拟器控制，全部提供 Windows 对应入口。
 
 | MacOS 功能包 | Windows 功能包 |
 | --- | --- |
@@ -368,11 +358,9 @@ MacOS 原脚本整体保留在 [`./Gits@MacOS/`](./Gits@MacOS/README.md)，Windo
 | [【MacOS】⬆️Git添加子模块.command](<./Gits@MacOS/【MacOS】⬆️Git添加子模块.command/README.md>) | [【WindowsOS】⬆️Git添加子模块](<./Gits@WindowsOS/【WindowsOS】⬆️Git添加子模块.ps1/README.md>) |
 | [【MacOS】🌐双击配置Git动态代理.command](<./Gits@MacOS/【MacOS】🌐双击配置Git动态代理.command/README.md>) | [【WindowsOS】🌐双击配置Git动态代理](<./Gits@WindowsOS/【WindowsOS】🌐双击配置Git动态代理.ps1/README.md>) |
 | [【MacOS】🎬上传GitHub视频附件.command](<./Gits@MacOS/【MacOS】🎬上传GitHub视频附件.command/README.md>) | [【WindowsOS】🎬上传GitHub视频附件](<./Gits@WindowsOS/【WindowsOS】🎬上传GitHub视频附件.ps1/README.md>) |
+| [【MacOS】🔄替换GitHub Release附件.command](<./Gits@MacOS/【MacOS】🔄替换GitHub Release附件.command/README.md>) | [【WindowsOS】🔄替换GitHub Release附件](<./Gits@WindowsOS/【WindowsOS】🔄替换GitHub Release附件.ps1/README.md>) |
 | [【MacOS】🔍Git依据提交日志关键字查找.command](<./Gits@MacOS/【MacOS】🔍Git依据提交日志关键字查找.command/README.md>) | [【WindowsOS】🔍Git依据提交日志关键字查找](<./Gits@WindowsOS/【WindowsOS】🔍Git依据提交日志关键字查找.ps1/README.md>) |
 | [【MacOS】🔍Git寻找分支最近的一次原始切点.command](<./Gits@MacOS/【MacOS】🔍Git寻找分支最近的一次原始切点.command/README.md>) | [【WindowsOS】🔍Git寻找分支最近的一次原始切点](<./Gits@WindowsOS/【WindowsOS】🔍Git寻找分支最近的一次原始切点.ps1/README.md>) |
-| [【MacOS】🚪双击打开Github.Flutter.command](<./Gits@MacOS/【MacOS】🚪双击打开Github.Flutter.command/README.md>) | [【WindowsOS】🚪双击打开Github.Flutter](<./Gits@WindowsOS/【WindowsOS】🚪双击打开Github.Flutter.ps1/README.md>) |
-| [【MacOS】🚪双击打开Github.JobsOCBaseConfigDemo.command](<./Gits@MacOS/【MacOS】🚪双击打开Github.JobsOCBaseConfigDemo.command/README.md>) | [【WindowsOS】🚪双击打开Github.JobsOCBaseConfigDemo](<./Gits@WindowsOS/【WindowsOS】🚪双击打开Github.JobsOCBaseConfigDemo.ps1/README.md>) |
-| [【MacOS】🚪双击打开Github.JobsOCKit.command](<./Gits@MacOS/【MacOS】🚪双击打开Github.JobsOCKit.command/README.md>) | [【WindowsOS】🚪双击打开Github.JobsOCKit](<./Gits@WindowsOS/【WindowsOS】🚪双击打开Github.JobsOCKit.ps1/README.md>) |
 | [【MacOS】🧭更新引用Git父仓=＞子仓.command](<./Gits@MacOS/【MacOS】🧭更新引用Git父仓%3D＞子仓.command/README.md>) | [【WindowsOS】🧭更新引用Git父仓到子仓](<./Gits@WindowsOS/【WindowsOS】🧭更新引用Git父仓到子仓.ps1/README.md>) |
 | [【MacOS】🧮双击统计MD文件的有效行数.command](<./Gits@MacOS/【MacOS】🧮双击统计MD文件的有效行数.command/README.md>) | [【WindowsOS】🧮双击统计MD文件的有效行数](<./Gits@WindowsOS/【WindowsOS】🧮双击统计MD文件的有效行数.ps1/README.md>) |
 | [【MacOS】🧹清理Git子仓运行态记录.command](<./Gits@MacOS/【MacOS】🧹清理Git子仓运行态记录.command/README.md>) | [【WindowsOS】🧹清理Git子仓运行态记录](<./Gits@WindowsOS/【WindowsOS】🧹清理Git子仓运行态记录.ps1/README.md>) |

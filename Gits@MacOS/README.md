@@ -18,7 +18,9 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-本目录保留原有 20 个 MacOS 脚本包及各自资源、测试和 README。统计依据为当前目录内同名 `.command` 主脚本，时间为 2026-10-23。
+> 当前总行数：25（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+本目录提供 18 个 MacOS 脚本包及各自资源、测试和 README。统计依据为当前目录内同名 `.command` 主脚本，时间为 2026-12-20。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行与路径 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
@@ -32,16 +34,14 @@
 - [【MacOS】♻️双击恢复误删本地Git已储藏的资料.command](<./【MacOS】♻️双击恢复误删本地Git已储藏的资料.command/README.md>)：批量恢复 dangling commit/tree，尝试合入当前分支，并导出、暂存 blob；可能产生冲突。
 - [【MacOS】♻️批量Git提交（不含推送）.command](<./【MacOS】♻️批量Git提交（不含推送）.command/README.md>)：扫描实体 .git 目录并排序，自动 add/commit，有改动才提交；不保证子仓先于父仓，不推送。
 - [【MacOS】♻️检测并转换为子Git.command](<./【MacOS】♻️检测并转换为子Git.command/README.md>)：扫描独立嵌套 Git，逐仓预检、备份、登记并使用 Git 官方命令归集元数据。
-- [【MacOS】⚙️双击为私人账户生成 SSH 密钥.command](<./【MacOS】⚙️双击为私人账户生成 SSH 密钥.command/README.md>)：终端 fzf 选算法、一次邮箱输入；生成或复用个人密钥、备份并配置实际 IdentityFile、加载 agent、自动登记或提示待完成并验证 GitHub。
+- [【MacOS】⚙️双击为私人账户生成 SSH 密钥.command](<./【MacOS】⚙️双击为私人账户生成 SSH 密钥.command/README.md>)：终端 fzf 选算法、一次邮箱输入；邮箱备注不一致时可同步并核验原指纹，也可保留旧密钥另建一对。备份并配置实际 IdentityFile、加载 agent、自动登记或提示待完成并验证 GitHub。
 - [【MacOS】⚙️双击生成Github远程仓库URL.command](<./【MacOS】⚙️双击生成Github远程仓库URL.command/README.md>)：输入令牌与仓名，通过 curl 调用 GitHub 创建 API，仅提交 name；输出并打开返回 URL。
 - [【MacOS】⬆️Git添加子模块.command](<./【MacOS】⬆️Git添加子模块.command/README.md>)：直接删除旧子模块与关联，按五仓清单重建并自动创建本地提交；不推送，无自动备份。
 - [【MacOS】🌐双击配置Git动态代理.command](<./【MacOS】🌐双击配置Git动态代理.command/README.md>)：配置当前用户 Git 动态入口。系统代理可达时优先，失效时再直连。推送暂无可用线路时等待恢复。支持检查与精确恢复。
 - [【MacOS】🎬上传GitHub视频附件.command](<./【MacOS】🎬上传GitHub视频附件.command/README.md>)：上传 MP4/MOV/WEBM 到 GitHub 附件并复制 URL；不修改 README、不提交。
+- [【MacOS】🔄替换GitHub Release附件.command](<./【MacOS】🔄替换GitHub Release附件.command/README.md>)：选择仓库和 Tag，备份并替换指定的 GitHub Release 附件。
 - [【MacOS】🔍Git依据提交日志关键字查找.command](<./【MacOS】🔍Git依据提交日志关键字查找.command/README.md>)：从当前分支合并描述推断来源，未命中时用关键词搜索 HEAD 第一父链 / 全历史并展示锚点。
 - [【MacOS】🔍Git寻找分支最近的一次原始切点.command](<./【MacOS】🔍Git寻找分支最近的一次原始切点.command/README.md>)：选择目标分支，结合 reflog、fork-point / merge-base 与候选排名输出推测父分支和分叉证据。
-- [【MacOS】🚪双击打开Github.Flutter.command](<./【MacOS】🚪双击打开Github.Flutter.command/README.md>)：使用 macOS 默认浏览器打开 Flutter 官方源码仓库。
-- [【MacOS】🚪双击打开Github.JobsOCBaseConfigDemo.command](<./【MacOS】🚪双击打开Github.JobsOCBaseConfigDemo.command/README.md>)：使用 macOS 默认浏览器打开 JobsOCBaseConfigDemo 仓库。
-- [【MacOS】🚪双击打开Github.JobsOCKit.command](<./【MacOS】🚪双击打开Github.JobsOCKit.command/README.md>)：使用 macOS 默认浏览器打开 JobsOCKit 仓库。
 - [【MacOS】🧭更新引用Git父仓=＞子仓.command](<./【MacOS】🧭更新引用Git父仓%3D＞子仓.command/README.md>)：依据磁盘现存子仓对齐登记和 gitlink，备份配置与索引，保留源码与远端。
 - [【MacOS】🧮双击统计MD文件的有效行数.command](<./【MacOS】🧮双击统计MD文件的有效行数.command/README.md>)：安装 pre-commit 有效行数钩子，已有钩子停止；提交时会更新标记并整文件暂存，部分暂存需自行核查。
 - [【MacOS】🧹清理Git子仓运行态记录.command](<./【MacOS】🧹清理Git子仓运行态记录.command/README.md>)：为登记子仓补运行态忽略规则，并移除运行态索引记录，保留真实文件。

@@ -20,14 +20,18 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
+> 当前总行数：37（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+- 脚本定位：安装 pre-commit 钩子，在提交时更新 Markdown 的有效行数标记。
+
+## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、功能覆盖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
+
 - 采用 Shell 脚本的原因：Shell 来自 [**macOS**](https://www.apple.com/macos/) 原生系统底层，虽然写法相对繁琐冗杂，但执行效率高，并且不需要额外介入 [**Ruby**](https://www.ruby-lang.org)、[**Python**](https://www.python.org) 等第三方运行环境，因此具备更好的移植性。
 - 本自述文件对应脚本：`【MacOS】🧮双击统计MD文件的有效行数.command`。
 - 脚本位置：本目录中的同名 `.command`，从当前 README 所在目录运行。
-- 脚本定位：安装 pre-commit 钩子，在提交时更新 Markdown 的有效行数标记。
+
 
 脚本按所属 Git 工作树定位，钩子使用 `git rev-parse --git-path hooks/pre-commit` 返回的实际位置，支持子模块 `.git` 指针；已有钩子时停止并保留原文件。
-
-## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、功能覆盖 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
 | 范围 | 当前能力 |
 | --- | --- |

@@ -20,6 +20,8 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
+> 当前总行数：22（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
 检查悬空 commit/tree/blob，按选择恢复为独立分支或二进制文件。
 
 对应 [MacOS 原入口](<../../Gits@MacOS/【MacOS】♻️双击恢复误删本地Git已储藏的资料.command/README.md>)。Windows 使用 [**PowerShell**](https://learn.microsoft.com/powershell/) 5.1+ 与 [**Git for Windows**](https://gitforwindows.org/)，不依赖 Homebrew、zsh、AppleScript 或 iOS 模拟器。
