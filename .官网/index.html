@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hans" data-kind="tools">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>JobsCommand-Gits · Git 仓库工具</title>
+  <meta name="description" content="按任务选择子模块同步、提交历史查找和远端维护工具。MacOS 和 Windows 各有独立脚本包。">
+  <link rel="canonical" href="https://jobskits.github.io/JobsCommand-Gits/">
+  <link rel="stylesheet" href="./site.css">
+  <script defer src="./content.js"></script>
+  <script defer src="./Scene.runtime.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body id="home">
+  <header>
+    <div class="bar wrap">
+      <a class="brand" href="#home"><span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6m8 0h6"/></svg></span>JobsKits</a>
+      <nav></nav>
+      <div class="preferences">
+        <button id="theme" aria-controls="options" aria-expanded="false">主题</button>
+        <button id="language" aria-controls="options" aria-expanded="false">语言</button>
+      </div>
+      <div class="options" id="options" hidden></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="hero">
+      <div>
+        <div class="kicker">JobsCommand-Gits</div>
+        <h1>Git 仓库工具</h1>
+        <p>按任务选择子模块同步、提交历史查找和远端维护工具。MacOS 和 Windows 各有独立脚本包。</p>
+        <div class="actions"><a href="https://github.com/JobsKits/JobsCommand-Gits" target="_blank" rel="noopener" class="button primary">GitHub ↗</a></div>
+      </div>
+      <div class="stage">
+        <canvas tabindex="0" aria-label="选择层"></canvas>
+        <div class="fallback" aria-hidden="true"><b>01</b><b>02</b><b>03</b></div>
+        <div class="switch"><button id="prev" aria-label="上一项"></button><a target="_blank" rel="noopener noreferrer" href="https://github.com/JobsKits/JobsCommand-Gits" aria-live="polite">GitHub ↗</a><button id="next" aria-label="下一项"></button></div>
+      </div>
+    </div>
+    <div id="sections"></div>
+    <noscript><ul><li><a target="_blank" rel="noopener" href="https://github.com/JobsKits/JobsCommand-Gits/tree/main/Gits%40MacOS/%E3%80%90MacOS%E3%80%91%E2%8F%AC%E4%B8%8B%E8%BD%BD%E9%85%8D%E7%BD%AE%E5%BD%93%E5%89%8DGit%E5%AD%90%E6%A8%A1%E5%9D%97%EF%BC%88%E5%8F%AF%E5%90%91%E4%B8%8B%E5%90%8C%E6%AD%A5%E9%80%92%E5%BD%92%EF%BC%89.command">递归同步子模块</a></li><li><a target="_blank" rel="noopener" href="https://github.com/JobsKits/JobsCommand-Gits/tree/main/Gits%40MacOS/%E3%80%90MacOS%E3%80%91%F0%9F%94%8DGit%E4%BE%9D%E6%8D%AE%E6%8F%90%E4%BA%A4%E6%97%A5%E5%BF%97%E5%85%B3%E9%94%AE%E5%AD%97%E6%9F%A5%E6%89%BE.command">查找分支来源</a></li><li><a target="_blank" rel="noopener" href="https://github.com/JobsKits/JobsCommand-Gits/blob/main/Gits%40WindowsOS/README.md">Windows 脚本目录</a></li></ul></noscript>
+  </main>
+  <footer class="end wrap" id="footer"></footer>
+  <div class="jump" hidden><button id="top" aria-label="回到顶部"></button><button id="bottom" aria-label="到达页尾"></button></div>
+</body>
+</html>

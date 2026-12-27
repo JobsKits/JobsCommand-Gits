@@ -45,3 +45,11 @@
 "/Gits@WindowsOS/【WindowsOS】🔄替换GitHub Release附件.ps1/README.md" filter=jobs-markdown-toc
 "/Gits@MacOS/\343\200\220MacOS\343\200\221\360\237\224\204\346\233\277\346\215\242GitHub Release\351\231\204\344\273\266.command/README.md" filter=jobs-markdown-toc
 # jobs-markdown-toc:end
+
+# Public project website
+"/.官网/index.html" jobs-pages text eol=lf
+"/.官网/app.js" jobs-pages text eol=lf
+"/.官网/content.js" jobs-pages text eol=lf
+"/.官网/site.css" jobs-pages text eol=lf
+"/.官网/Scene.runtime.js" jobs-pages text eol=lf linguist-generated -whitespace
+"/.官网/Vendor/LICENSE" jobs-pages text eol=lf

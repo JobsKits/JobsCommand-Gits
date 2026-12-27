@@ -41,7 +41,9 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：213（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：214（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+
+[**JobsCommand-Gits 官网**](https://jobskits.github.io/JobsCommand-Gits/) · [本地打开官网](./.官网/index.html)
 
 本仓收纳 [**Git**](https://git-scm.com/) 操作脚本。三个子模块入口分别负责下载更新、按磁盘修复关联、增量补齐关联；运行前先按下面的流程选择。
 
