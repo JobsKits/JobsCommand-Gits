@@ -41,9 +41,11 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：214（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：215（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 [**JobsCommand-Gits 官网**](https://jobskits.github.io/JobsCommand-Gits/) · [本地打开官网](./.官网/index.html)
+
+Windows 下，仓库操作、代理安装和 Release 附件替换以及[本地构建官网](./.github/Pages/Build.mjs)时会检查 Git for Windows，缺失时自动安装，旧版升级至官方稳定版并复检。具体范围见 [Windows 入口](./Gits@WindowsOS/README.md)。
 
 本仓收纳 [**Git**](https://git-scm.com/) 操作脚本。三个子模块入口分别负责下载更新、按磁盘修复关联、增量补齐关联；运行前先按下面的流程选择。
 

@@ -115,7 +115,8 @@ function Update-JobsProcessPath {
     param([string]$ExecutableDirectory)
     $parts = New-Object 'Collections.Generic.List[string]'
     $separator = [IO.Path]::PathSeparator
-    foreach ($value in @($ExecutableDirectory, [Environment]::GetEnvironmentVariable('Path', 'User'), [Environment]::GetEnvironmentVariable('Path', 'Machine'), $env:Path)) {
+    # 刷新其它依赖时保留已复检的 Git 路径优先级。
+    foreach ($value in @($ExecutableDirectory, $env:Path, [Environment]::GetEnvironmentVariable('Path', 'User'), [Environment]::GetEnvironmentVariable('Path', 'Machine'))) {
         foreach ($part in @(([string]$value) -split [regex]::Escape([string]$separator))) {
             if (-not [string]::IsNullOrWhiteSpace($part) -and -not $parts.Contains($part)) { $parts.Add($part) }
         }
@@ -2217,6 +2218,10 @@ function Invoke-JobsGitTool {
     Write-JobsEnterChoiceText $Title -ForegroundColor Green
     Write-JobsEnterChoiceText $Description -ForegroundColor Green
     Write-JobsEnterChoiceText '运行范围由目标目录决定；危险步骤必须精确 YES。按 Ctrl+C 取消；日志写入系统临时目录。' -ForegroundColor Green
+    $usesGit = $Action -in @('download','associate','align','convert','reset','recover','batch','runtime','search','forkpoint','hook','sourcetree','rebuild')
+    if ($usesGit -and -not $DryRun) {
+        Write-JobsEnterChoiceText '继续后检查 Git for Windows，缺失时安装，旧版升级至官方稳定版并复检。' -ForegroundColor Green
+    }
     if ($DryRun -and $Action -notin @('download','associate','align','convert','batch','runtime','rebuild')) { throw '此入口不支持只读预览，未执行。' }
     if (-not $DryRun) {
         if ([Console]::IsInputRedirected) { throw '请通过 CMD 双击入口或交互 PowerShell 执行；没有交互输入时停止。' }
@@ -2229,8 +2234,11 @@ function Invoke-JobsGitTool {
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -and -not $DryRun) { throw '业务入口需要 Windows。macOS 只能进行解析与隔离模块验证。' }
     $script:LogFile=Join-Path ([IO.Path]::GetTempPath()) ('JobsGit-'+$Action+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+$PID+'.log')
     Write-JobsLog "日志：$script:LogFile"
-    $needsRepository=$Action -notin @('ssh','create','video','sourcetree')
-    if ($needsRepository) {
+    if ($usesGit -and -not $DryRun) {
+        Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -Scope Local -ErrorAction Stop
+        Invoke-JobsWindowsGitHealth
+    }
+    if ($usesGit -and $Action -ne 'sourcetree') {
         [void](Invoke-JobsGit '' @('--version') -Quiet)
         if ($DryRun -and -not $Repository) { $Repository=$EntryDirectory }
         if ($Action -in @('batch','convert')) {

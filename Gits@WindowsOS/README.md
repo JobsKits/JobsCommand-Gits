@@ -20,15 +20,17 @@
 
 ## <span id="jobs-toc-heading-1" data-jobs-toc="v2">🔥 <font id=前言>前言</font></span><!-- jobs-toc:heading-end -->
 
-> 当前总行数：40（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：41（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 本目录按功能平行提供 18 组 `.cmd` + `.ps1` 用户入口。统计依据为功能映射清单与同目录实际入口，时间为 2026-12-20。本仓没有 iOS 模拟器控制动作，因此无需排除此类功能。
 
 ## <span id="jobs-toc-heading-2" data-jobs-toc="v2">一、运行环境 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-使用 [**Windows PowerShell**](https://learn.microsoft.com/powershell/) 5.1 或更新版本，推荐直接双击 `.cmd`。普通入口使用 PowerShell 5.1 公共语法，动态代理安装专用入口明确要求 Desktop 5.1。需要 [**Git for Windows**](https://gitforwindows.org/)，远端创建与视频上传另需 [**GitHub CLI**](https://cli.github.com/)。脚本使用 UTF-8 BOM，CMD 使用当前脚本完整路径调用配套 PS1，路径可包含中文、空格和括号。
+使用 [**Windows PowerShell**](https://learn.microsoft.com/powershell/) 5.1 或更新版本，推荐直接双击 `.cmd`。普通入口使用 PowerShell 5.1 公共语法，动态代理安装专用入口明确要求 Desktop 5.1。仓库操作使用 [**Git for Windows**](https://gitforwindows.org/)，远端创建与视频上传另需 [**GitHub CLI**](https://cli.github.com/)。脚本使用 UTF-8 BOM，CMD 使用当前脚本完整路径调用配套 PS1，路径可包含中文、空格和括号。
 
 CMD 入口先关闭继承的延迟展开，保留路径和参数中的 `!`；PowerShell 使用进程级 `-ExecutionPolicy Bypass`，企业组策略仍优先，不写入系统执行策略。
+
+进入仓库操作或下载 Sourcetree 脚本时，随包的 [GitHealth.psm1](./GitHealth.psm1)按 [Git for Windows 官方稳定版](https://github.com/git-for-windows/git/releases/latest)核对实际版本。缺失或损坏时安装，旧版升级，已达标时复用。校验安装器大小与 SHA-256，并在当前进程复检。无法联网查版时仅可告警复用可运行的 Git，安装或复检失败即停止。 `-DryRun` 只使用本机 Git。私人 SSH、纯 GitHub API、代理检查与恢复均不触发安装。Markdown 钩子在安装时体检，提交中不更新 Git。
 
 ## <span id="jobs-toc-heading-3" data-jobs-toc="v2">二、功能与安全边界 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 

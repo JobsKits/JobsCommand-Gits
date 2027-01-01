@@ -47,7 +47,7 @@
 
 ## <span id="jobs-toc-heading-4" data-jobs-toc="v2">三、依赖、日志与风险 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 
-运行需要 Windows PowerShell 5.1（Desktop）和已安装的 Git。`Scripts/` 携带完整独立运行核心，不依赖 OS@Extension 的安装位置；审计、状态与精确恢复快照位于用户 LocalAppData 的 `JobsGitNetworkStrategy`。这会修改用户级 PATH，配置前必须阅读首屏。
+运行需要 Windows PowerShell 5.1（Desktop）。仅安装或更新代理时，排除自身 shim 后检查原生 Git，缺失时自动安装，旧版升级至官方稳定版，复检失败即停止。检查、恢复和日常 Git 转发不触发安装。`Scripts/` 携带完整独立运行核心，不依赖 OS@Extension 的安装位置；审计、状态与精确恢复快照位于用户 LocalAppData 的 `JobsGitNetworkStrategy`。这会修改用户级 PATH，配置前必须阅读首屏。
 
 ## <span id="jobs-toc-heading-5" data-jobs-toc="v2">四、验证边界 <a href="#前言" style="font-size:17px; color:green;"><b>🔼</b></a> <a href="#🔚" style="font-size:17px; color:green;"><b>🔽</b></a></span><!-- jobs-toc:heading-end -->
 

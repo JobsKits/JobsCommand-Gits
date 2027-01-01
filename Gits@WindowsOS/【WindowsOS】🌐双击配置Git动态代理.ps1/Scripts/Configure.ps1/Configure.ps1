@@ -429,7 +429,7 @@ function Show-JobsProxyConfigurationIntro {
     Write-JobsEnterChoiceText 'Jobs Git 动态代理配置' -ForegroundColor Green
     Write-JobsEnterChoiceText '系统代理可达优先、不可达再直连。推送可等待线路恢复后执行一次，Ctrl+C 取消等待。所选代理只传给本次 Git 及其子进程，退出即撤回。' -ForegroundColor Green
     Write-JobsEnterChoiceText '作用于当前用户 PATH 与专用运行态；精确备份、并发修改停止；安装成功刷新当前进程，Ctrl+C 取消。' -ForegroundColor Green
-    Write-JobsEnterChoiceText '菜单默认取消；只有所选安装流程才准备健康 Git/fzf，来源与目标在该流程展示；检查/恢复不获取业务依赖。日志：LocalAppData/JobsGitNetworkStrategy。' -ForegroundColor Green
+    Write-JobsEnterChoiceText '菜单默认取消；仅安装时自动安装或升级 Git for Windows 到官方稳定版，并按需准备 fzf；检查/恢复不获取业务依赖。日志：LocalAppData/JobsGitNetworkStrategy。' -ForegroundColor Green
 }
 # 保存明确参数，保留 Install/Check/Restore 的既有自动化接口。
 function Initialize-JobsProxyConfigurationEntry {

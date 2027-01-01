@@ -336,7 +336,7 @@ function Get-JobsRequiredWinget {
 function Invoke-JobsWingetPackage {
     param([string]$Winget, [string]$Package, [ValidateSet('install','upgrade','repair')][string]$Mode = 'install')
     $arguments = @($Mode, '--id', $Package, '--exact', '--source', 'winget', '--interactive')
-    if ($Package -in @('junegunn.fzf','Git.Git')) { $arguments += @('--scope', 'user') }
+    if ($Package -eq 'junegunn.fzf') { $arguments += @('--scope', 'user') }
     $text = New-Object 'Collections.Generic.List[string]'
     $previous = $ErrorActionPreference
     $logFailure = $null
@@ -351,7 +351,6 @@ function Invoke-JobsWingetPackage {
     return [pscustomobject]@{ Code = $code; Text = $text -join "`n" }
 }
 
-# 仅安装/升级代理前补齐必要原生 Git；检查与恢复调用保持只读，不进入本获取器。
 # 键盘菜单只返回明确业务项，缺失选择器才在当前交互流程准备。
 function Test-JobsFzfPath {
     param([string]$Path)
@@ -518,47 +517,26 @@ function Select-JobsProxyConfigurationMode {
     }
 }
 
+# 仅安装代理时准备真实 Git，排除已有 shim，防止它指向自身。
 function Get-JobsRequiredProxyRealGit {
     param([string]$Runtime,[string]$TrustedGit='')
-    if($TrustedGit -and [IO.File]::Exists($TrustedGit) -and -not [IO.Path]::GetFullPath($TrustedGit).StartsWith([IO.Path]::GetFullPath($Runtime),[StringComparison]::OrdinalIgnoreCase)){
-        try{
-            $probe=Invoke-JobsFzfProcess $TrustedGit @('--version') -Probe
-            if($probe.Code -eq 130){throw (New-Object OperationCanceledException('原生 Git 体检已取消。'))}
-            if($probe.Code -eq 0 -and ($probe.Lines -join "`n") -match '^git version '){return [IO.Path]::GetFullPath($TrustedGit)}
-        }catch [Management.Automation.PipelineStoppedException]{throw}catch [OperationCanceledException]{throw}catch{}
-    }
-    try { return Find-JobsProxyRealGit $Runtime }
-    catch [Management.Automation.PipelineStoppedException] { throw }
-    catch {
-        if (-not $_.Exception.Data.Contains('JobsProxyGitMissing')) { throw }
-    }
-    Write-JobsUrlText '当前已选安装 Git 动态入口，需要健康原生 Git for Windows；仅缺失/损坏时由 winget 精确获取 Git.Git（当前用户），许可由本人处理，Ctrl+C 停止。'
-    $winget=Get-JobsRequiredWinget
-    $mode='install';$delay=1
-    $existing=Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue|Where-Object{-not [IO.Path]::GetFullPath($_.Source).StartsWith([IO.Path]::GetFullPath($Runtime),[StringComparison]::OrdinalIgnoreCase)}|Select-Object -First 1
-    if($existing){$mode='repair'}
-    while($true){
-        $result=Invoke-JobsWingetPackage $winget 'Git.Git' $mode
-        if($result.Code -in @(130,1223,1602,-1073741510,-2147023673)){throw (New-Object OperationCanceledException('Git 必要获取已取消，未写代理配置。'))}
-        if($result.Code -eq 0){
-            Update-JobsProcessPath
-            try { return Find-JobsProxyRealGit $Runtime }
-            catch [Management.Automation.PipelineStoppedException] { throw }
-            catch {
-                if(-not $_.Exception.Data.Contains('JobsProxyGitMissing')){throw}
-                if($mode -ceq 'install'){$mode='repair';Write-JobsUrlText 'Git 安装返回成功但原生版本复检未通过；当前流程精确修复一次，不切换未知 Git。';continue}
-                throw 'Git 获取及精确修复后仍未通过路径/版本复检；未写代理配置或要求另开终端绕过。'
-            }
+    Import-Module (Join-Path $PSScriptRoot 'GitHealth.psm1') -Scope Local -ErrorAction Stop
+    $savedPath = $env:Path
+    try {
+        $dirs = @()
+        if ($TrustedGit -and [IO.File]::Exists($TrustedGit)) {
+            $dirs += [IO.Path]::GetDirectoryName($TrustedGit)
         }
-        Write-JobsFzfStatus $result.Text
-        if($result.Code -in @(126,127) -or $result.Text -match '(?i)permission|access.denied|no.space|disk.full|hash|checksum|certificate|unauthor|license|agreement|unsupported|not.supported|unknown.command|unrecognized|no.applicable|not.found|权限|拒绝|空间不足|许可|协议|不支持|未知命令|无法找到|无适用'){
-            throw ('必需 Git 遇到确定本地、版本、权限或许可阻塞，退出码 '+$result.Code+'；未写代理配置。')
-        }
-        Write-JobsUrlText ("Git 获取网络未完成，$delay 秒后在本流程重试；Ctrl+C 停止，不重复确认下载。")
-        Start-Sleep -Seconds $delay;$delay=[Math]::Min(30,$delay*2)
-    }
+        $dirs += @($savedPath -split ';')
+        $env:Path = ($dirs | Where-Object { $_.Trim('"').TrimEnd('\','/') -ine $Runtime }) -join ';'
+        Invoke-JobsWindowsGitHealth
+        $real = Find-JobsProxyRealGit $Runtime
+        $active = Get-Command git.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1
+        if ($active.Source -ine $real) { throw 'Git 体检路径与代理实际目标不一致，未写入配置。' }
+        return $real
+    } finally { $env:Path = $savedPath }
 }
-
+# 仅检查真实的 Git，不能把已有的代理入口写成它自己的目标。
 function Find-JobsProxyRealGit {
     param([string]$Runtime)
     $candidates=@(Get-Command git.exe -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object { $_.Source })

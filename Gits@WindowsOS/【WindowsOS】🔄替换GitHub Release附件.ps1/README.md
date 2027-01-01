@@ -19,7 +19,7 @@
 
 ## 🔥 <span id="前言">前言</span>
 
-> 当前总行数：37（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
+> 当前总行数：38（有效行，不计空行、以 # 开头的行和代码围栏行，代码正文计入）
 
 最低支持系统：**Windows 10 + Windows PowerShell 5.1**。
 
@@ -34,7 +34,9 @@ Windows 11 ARM64 虚拟机验证待完成；不支持以 XP、Server 2003、Wind
 
 两份同名入口放在同一目录。`.ps1` 使用 UTF-8 BOM；`.cmd` 使用 ASCII / CRLF，先关闭继承的延迟展开，再通过 `%~dpn0.ps1` 定位同名脚本，保留路径和参数中的中文、emoji 及 `!`。脚本不修改用户或系统全局执行策略。
 
-预先安装并加入 `PATH`：[Git](https://git-scm.com/download/win)、[GitHub CLI](https://cli.github.com/) 和 [fzf](https://github.com/junegunn/fzf/releases)。使用系统兼容的工具发行包；Windows 不依赖 jq。缺失时脚本给出官方入口并停止，不自动安装。先完成 `gh auth login --hostname github.com`，账号须有仓库写权限。
+回车继续后，内置 Git 体检按 [Git for Windows 官方稳定版](https://github.com/git-for-windows/git/releases/latest)核对实际版本。缺失或损坏时安装，旧版升级，已达标时复用。校验安装器大小与 SHA-256，并在当前进程复检。无法联网查版时仅可告警复用可运行的 Git，安装或复检失败即停止。 `--help` 不触发体检。
+
+以下工具请预先安装并加入 `PATH`：[GitHub CLI](https://cli.github.com/) 和 [fzf](https://github.com/junegunn/fzf/releases)。使用系统兼容的工具发行包；Windows 不依赖 jq。缺失时脚本给出官方入口并停止，不自动安装。先完成 `gh auth login --hostname github.com`，账号须有仓库写权限。
 
 双击 `.cmd`，或在本目录 PowerShell 中运行。两个位置参数可同时省略，改为交互选择：
 
